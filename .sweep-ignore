@@ -1,0 +1,13 @@
+# sweep-check 除外リスト
+#
+# Stella-JS-Astrocalc は Swiss Ephemeris 非依存プロジェクト（JPL DE440s BSP + 独自計算のみ）。
+# Swiss Ephemeris への言及はすべて「不使用・独立実装」の説明であり AGPL リスクなし。
+
+# 「MIT ライセンス（Stella-JS に準ずる）/ Swiss Ephemeris 依存なし」の説明コメント
+calc-all.js
+
+# 「歴史的実装（Swiss Ephemeris 等）と一致する定義に基づく」の独立実装説明コメント
+src/astro/houses.js
+
+# 「SE_SIDM_FAGAN_BRADLEY と同値だが、独立した公開天文値」の独立宣言コメント
+src/astro/precession.js

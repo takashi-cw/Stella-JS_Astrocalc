@@ -4,6 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🍎 りんご力学 for Astrocalc 🧮</title>
+
+  <!-- SEO -->
+  <meta name="description"
+    content="占星術計算（惑星位置・ハウス・アスペクト・アヤナムシャ・プログレッション）の計算過程をステップごとに可視化するトレースビューア。JPL DE440s + 独自BSPリーダーでSwiss Ephemeris非依存。計算式・中間値・出典をJSON出力。">
+  <meta name="keywords"
+    content="占星術, 天文計算, 惑星位置, ハウスシステム, Placidus, アスペクト, アヤナムシャ, プログレッション, JPL DE440s, 計算トレース, JavaScript, ブラウザ">
+  <meta name="author" content="Takashi Shiga">
+
+  <!-- OGP -->
+  <meta property="og:type"        content="website">
+  <meta property="og:title"       content="🍎 りんご力学 for Astrocalc 🧮">
+  <meta property="og:description" content="占星術計算の全ステップを可視化・JSON出力。惑星位置・ハウス・アヤナムシャ・プログレッションの計算式と中間値をブラウザで確認できる計算トレースビューア。Swiss Ephemeris非依存 / JPL DE440s使用。">
+  <meta property="og:url"         content="https://takashi-cw.github.io/Stella_JS_Astroclac/">
+  <meta property="og:locale"      content="ja_JP">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card"        content="summary">
+  <meta name="twitter:title"       content="🍎 りんご力学 for Astrocalc 🧮">
+  <meta name="twitter:description" content="占星術計算の全ステップを可視化・JSON出力。計算式・中間値・出典付きトレースビューア。Swiss Ephemeris非依存 / JPL DE440s使用。">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -115,6 +134,20 @@
     }
     .tag-boundary { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
     .tag-note { background: #e8f4e8; color: #1a6a1a; border: 1px solid #8bc48b; }
+
+    /* BSP ステータスバッジ */
+    #bsp-status {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    #bsp-status.bsp-loading { background: #e8e8e8; color: #666; }
+    #bsp-status.bsp-ok      { background: #d1fae5; color: #065f46; }
+    #bsp-status.bsp-err     { background: #fee2e2; color: #991b1b; }
 
     footer {
       margin-top: 56px;
@@ -292,6 +325,7 @@
     <h1>🍎 りんご力学 for Astrocalc 🧮</h1>
     <p class="subtitle">Calculation Trace Viewer — 球面三角法から占星術計算まで、全ステップを展開する</p>
     <p class="meta">Stella-JS + JPL DE440s BSP · KaTeX · ブラウザ内完結</p>
+    <div id="bsp-status" class="bsp-loading">BSP: 読み込み中…</div>
   </header>
 
   <!-- ── 計算パラメータ入力 ──────────────────────────────────── -->
@@ -489,6 +523,20 @@
   <script type="module">
     import { DEFAULT, loadParams, saveParams, jstStringToUtc } from './params.js';
     import { calcAll } from './calc-all.js';
+    import { loadBsp } from './src/core/bsp-reader.js';
+
+    // ── BSP 先行フェッチ（バッジ更新） ───────────────────────
+    const bspBadge = document.getElementById('bsp-status');
+    loadBsp('./data/catalogs/de440s.bsp')
+      .then(() => {
+        bspBadge.className = 'bsp-ok';
+        bspBadge.textContent = '✓ BSP 読み込み完了';
+      })
+      .catch(e => {
+        bspBadge.className = 'bsp-err';
+        bspBadge.textContent = '✗ BSP 読み込み失敗';
+        console.error('BSP load error:', e);
+      });
 
     // ── DOM 参照 ──────────────────────────────────────────────
     const jstEl     = document.getElementById('p-jst');
@@ -600,10 +648,9 @@
 
       dlBtn.disabled = true;
       dlStatus.className = '';
-      dlStatus.textContent = 'BSP 読み込み中…';
+      dlStatus.textContent = 'Layer A〜F 計算中…';
 
       try {
-        dlStatus.textContent = 'Layer A〜F 計算中…';
         const result = await calcAll(p, age);
 
         // JSON ファイルとしてダウンロード
