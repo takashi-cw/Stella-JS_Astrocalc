@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>出典・参考文献 — 🍎 りんご力学 for Astrocalc 🧮</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      max-width: 800px;
+      margin: 60px auto;
+      padding: 0 24px;
+      line-height: 1.8;
+      color: #1a1a1a;
+      background: #fafafa;
+    }
+    header { margin-bottom: 48px; }
+    .back {
+      font-size: 0.8rem;
+      color: #1a56db;
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+    .back:hover { text-decoration: underline; }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+      color: #111;
+    }
+    .subtitle { font-size: 0.82rem; color: #888; margin: 0; }
+
+    /* セクション */
+    .sec {
+      margin-bottom: 48px;
+    }
+    .sec-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1.5px solid #e0e0e0;
+      padding-bottom: 8px;
+      margin-bottom: 20px;
+    }
+    .sec-badge {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 3px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .badge-primary  { background: #1e3a5f; }
+    .badge-algo     { background: #276749; }
+    .badge-data     { background: #7c3aed; }
+    .badge-software { background: #c06020; }
+    .badge-verify   { background: #065f46; }
+
+    .sec-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #222;
+      margin: 0;
+    }
+
+    /* 参考文献カード */
+    .ref-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ref-card {
+      background: #fff;
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      padding: 16px 20px;
+    }
+    .ref-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #111;
+      margin: 0 0 2px;
+    }
+    .ref-author {
+      font-size: 0.8rem;
+      color: #555;
+      margin: 0 0 4px;
+    }
+    .ref-meta {
+      font-size: 0.75rem;
+      color: #888;
+      margin: 0 0 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ref-usage {
+      font-size: 0.78rem;
+      color: #444;
+      margin: 6px 0 0;
+      padding: 8px 12px;
+      background: #f8f8f8;
+      border-left: 3px solid #ddd;
+      border-radius: 0 4px 4px 0;
+    }
+    .ref-usage strong { color: #222; }
+    .ref-link {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: #1a56db;
+      text-decoration: none;
+    }
+    .ref-link:hover { text-decoration: underline; }
+
+    /* ライセンスバッジ */
+    .lic {
+      display: inline-block;
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .lic-mit    { background: #dbeafe; color: #1e40af; }
+    .lic-pub    { background: #dcfce7; color: #166534; }
+    .lic-free   { background: #f3e8ff; color: #6b21a8; }
+
+    /* 章節タグ */
+    .ch {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-family: monospace;
+      background: #f0f0f0;
+      color: #555;
+      padding: 0 5px;
+      border-radius: 3px;
+      margin-left: 4px;
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 16px;
+      border-top: 1px solid #e0e0e0;
+      font-size: 0.72rem;
+      color: #aaa;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html">← りんご力学 for Astrocalc</a>
+  <h1>出典・参考文献</h1>
+  <p class="subtitle">Calculation Trace Viewer — References &amp; Data Sources</p>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════
+     一次資料（古典・学術論文）
+════════════════════════════════════════════════════════ -->
+<section class="sec">
+  <div class="sec-header">
+    <span class="sec-badge badge-primary">一次資料</span>
+    <h2 class="sec-title">古典・定義文献</h2>
+  </div>
+  <div class="ref-list">
+
+    <div class="ref-card" style="border-color:#a78bfa; background:#faf5ff;">
+      <p class="ref-title">球面幾何と算術から導く占星術計算公式集<br>
+        ─ Swiss Ephemeris に依存しない独立導出リファレンス ─
+        <span class="lic" style="background:#ede9fe;color:#5b21b6;">CC BY-NC-SA 4.0</span>
+      </p>
+      <p class="ref-author">志賀 高史（Takashi Shiga）</p>
+      <p class="ref-meta">Zenodo Preprint — Published June 2, 2026 — DOI: 10.5281/zenodo.20509281</p>
+      <div class="ref-usage">
+        <strong>概要：</strong>
+        ハウスシステム・アスペクト・アラビックパーツ・プログレッション・アヤナムシャの計算公式を、
+        球面三角法の標準公式と幾何学的定義から Swiss Ephemeris に依存せず独立導出・集約したリファレンス。
+        幾何学層（ハウス計算・座標変換）· 算術層（アスペクト・ロット・プログレッション）·
+        補助層（アヤナムシャ）の3層に分類し、各ハウスシステムの臨界緯度・数値的注意点を数学的に定式化。<br>
+        <strong>使用箇所：</strong>
+        本プロジェクト全体の計算公式の数学的根拠。
+        Layer B（ハウスカスプ）· Layer D（アラビックパーツ）· Layer E（アヤナムシャ）·
+        Layer F（プログレッション / プライマリーディレクション）
+      </div>
+      <a class="ref-link" href="https://doi.org/10.5281/zenodo.20509281" target="_blank">DOI: 10.5281/zenodo.20509281 — Zenodo で見る ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Tetrabiblos</p>
+      <p class="ref-author">Claudius Ptolemy（クラウディオス・プトレマイオス）</p>
+      <p class="ref-meta">原典 c. 150 AD — 英訳: F.E. Robbins, Harvard University Press (Loeb Classical Library), 1940</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer F（プログレッション / プライマリーディレクション）の定義<span class="ch">Bk.III</span>、
+        ロット（Part of Fortune の昼夜別定義）<span class="ch">Bk.III Ch.11</span>、
+        伝統的支配星（ルーラー）の定義<span class="ch">Bk.I Ch.17</span>
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">The Book of Instruction in the Elements of the Art of Astrology（星学要素教授書）</p>
+      <p class="ref-author">Abu Rayhan Muhammad al-Biruni（アル＝ビールーニー）</p>
+      <p class="ref-meta">原典 1029 AD — 英訳: R. Ramsay Wright, Luzac &amp; Co., London, 1934</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer D — アラビックパーツ 16 ロットの計算式定義<span class="ch">§483–539</span>（「A から B までの距離を C から投影する」方式）
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Primary Directions: Astrology's Old Master Technique</p>
+      <p class="ref-author">Martin Gansten</p>
+      <p class="ref-meta">Wessex Astrologer, 2009 — ISBN 978-1-902405-19-8</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer F — プライマリーディレクションの球面幾何学的完全導出<span class="ch">pp.147–150</span>（赤緯 δ・赤経差 AD・斜上昇 OA の計算式）
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════
+     天文アルゴリズム
+════════════════════════════════════════════════════════ -->
+<section class="sec">
+  <div class="sec-header">
+    <span class="sec-badge badge-algo">アルゴリズム</span>
+    <h2 class="sec-title">天文アルゴリズム文献</h2>
+  </div>
+  <div class="ref-list">
+
+    <div class="ref-card">
+      <p class="ref-title">Astronomical Algorithms, 2nd Edition</p>
+      <p class="ref-author">Jean Meeus</p>
+      <p class="ref-meta">Willmann-Bell, Inc., 1998 — ISBN 0-943396-61-1</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        <br>・グレゴリオ暦 → ユリウス日（JDN）算術<span class="ch">Ch.7</span>
+        <br>・グリニッジ平均恒星時（GMST）多項式<span class="ch">Ch.12</span>
+        <br>・座標変換回転行列（黄道 ↔ 赤道）<span class="ch">Ch.13</span>
+        <br>・大気差補正（標準大気モデル）<span class="ch">Ch.15</span>
+        <br>・章動近似（Δψ, Δε）<span class="ch">Ch.22</span>
+        <br>・MC・ASC・中間カスプ（Placidus / Campanus / Regiomontanus / Equal House）<span class="ch">Ch.24</span>
+        <br>・光行時・光行差・光偏差補正<span class="ch">Ch.26, Ch.33</span>
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Expressions for the Precession Quantities Based upon the IAU (1976) System of Astronomical Constants</p>
+      <p class="ref-author">J.H. Lieske, T. Lederle, W. Fricke, B. Morando</p>
+      <p class="ref-meta">Astronomy &amp; Astrophysics, 58, 1–16, 1977</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer E — アヤナムシャ計算における累積歳差量 p_A の三次多項式（Lahiri / Raman / Krishnamurti / Fagan-Bradley 共通）
+      </div>
+      <a class="ref-link" href="https://ui.adsabs.harvard.edu/abs/1977A%26A....58....1L" target="_blank">NASA ADS で参照 ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">A new determination of precession using Hipparcos results (IAU 2006)</p>
+      <p class="ref-author">N. Capitaine, P.T. Wallace, J. Chapront</p>
+      <p class="ref-meta">Astronomy &amp; Astrophysics, 412, 567–586, 2003</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer B — 平均黄道傾斜角 ε の IAU 2006 五次多項式（T⁰〜T⁵）、
+        Layer A / A-6.5 — J2000.0 → of-date 歳差変換（歳差行列 P = R3(−ψ_A)·R1(ω_A)·R3(χ_A)）
+      </div>
+      <a class="ref-link" href="https://doi.org/10.1051/0004-6361:20031539" target="_blank">DOI: 10.1051/0004-6361:20031539 ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Transformation of the IAU system of astronomical constants: From the B1950.0 system to the J2000.0 system（GMST 標準化）</p>
+      <p class="ref-author">S. Aoki, B. Guinot, G.H. Kaplan, H. Kinoshita, D.D. McCarthy, P.K. Seidelmann</p>
+      <p class="ref-meta">Astronomy &amp; Astrophysics, 105, 359–361, 1982</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer B — GMST（グリニッジ平均恒星時）多項式の IAU 1982 標準係数（Meeus Ch.12 所収）
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Analytical formulae for the motion of the Earth's rotational axis — TDB-TT 補正（Fairhead-Bretagnon）</p>
+      <p class="ref-author">L. Fairhead, P. Bretagnon</p>
+      <p class="ref-meta">Astronomy &amp; Astrophysics, 224, 303–307, 1990</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A — TDB–TT 補正の主要周期項（M_orb = 357.53° + 0.9856003°·T による近似）
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Five Millennium Canon of Solar Eclipses: −1999 to +3000 — ΔT 多項式</p>
+      <p class="ref-author">Fred Espenak, Jean Meeus</p>
+      <p class="ref-meta">NASA/TP–2009–214174, 2009（Morrison &amp; Stephenson 2004 改訂版 Appendix）</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A — ΔT（TT − UTC）計算の年代別多項式（1986〜2005 年 = Espenak-Meeus 係数）
+      </div>
+      <a class="ref-link" href="https://eclipse.gsfc.nasa.gov/SEcat5/deltatpoly.html" target="_blank">NASA GSFC ΔT ポリノミアル ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">IAU SOFA 章動（IAU 2000B）</p>
+      <p class="ref-author">International Astronomical Union SOFA Board</p>
+      <p class="ref-meta">IAU Standards Of Fundamental Astronomy — iau2000b routine</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A / A-6.5 — 精密歳差変換における IAU 2000B 章動（Δψ, Δε）全 77 項の適用（精度 &lt; 0.002 arcsec）
+      </div>
+      <a class="ref-link" href="https://www.iausofa.org/" target="_blank">IAU SOFA ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">The Elements of House Division</p>
+      <p class="ref-author">Ralph William Holden</p>
+      <p class="ref-meta">Faculty of Astrological Studies, London, 1977</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer B — Campanus ハウスの幾何学的定義（主垂直圏を 30° 等分して黄道に投影する外積法）
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════
+     エフェメリスデータ
+════════════════════════════════════════════════════════ -->
+<section class="sec">
+  <div class="sec-header">
+    <span class="sec-badge badge-data">エフェメリス</span>
+    <h2 class="sec-title">天体暦データ</h2>
+  </div>
+  <div class="ref-list">
+
+    <div class="ref-card">
+      <p class="ref-title">JPL Planetary and Lunar Ephemeris DE440 (DE440s)<span class="lic lic-pub">Public Domain</span></p>
+      <p class="ref-author">E.M. Standish, Ryan Park et al. — Jet Propulsion Laboratory, NASA</p>
+      <p class="ref-meta">Park, R.S., et al., "The JPL Planetary and Lunar Ephemerides DE440 and DE441",
+        The Astronomical Journal, 161(3), 105, 2021</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A — 惑星・月の位置計算（BSP/SPK 形式チェビシェフ多項式展開、NAIF SPICE ツールキット形式）。
+        本プロジェクトでは <code>de440s.bsp</code>（短期版、1849〜2150年、約 31 MB）を使用。
+        太陽系質量中心（NAIF ID 0）基準の惑星重心位置。
+      </div>
+      <a class="ref-link" href="https://doi.org/10.3847/1538-3881/abd414" target="_blank">DOI: 10.3847/1538-3881/abd414 ↗</a>
+      <a class="ref-link" style="margin-left:12px;" href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/" target="_blank">NASA PDS (BSP ダウンロード) ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">IERS Bulletins — ΔT / EOP データ</p>
+      <p class="ref-author">International Earth Rotation and Reference Systems Service (IERS)</p>
+      <p class="ref-meta">IERS Bulletin A（週次）· Bulletin B（月次）· IERS TN 36（2010）</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A — ΔT（TT − UTC）の現代値（2005年以降）は IERS EOP テーブルの線形補間値を使用。
+        本実装では Espenak-Meeus 多項式との切替を年代別に行う（境界は 2005 年）。
+      </div>
+      <a class="ref-link" href="https://www.iers.org/IERS/EN/Publications/Bulletins/bulletins.html" target="_blank">IERS Bulletins ↗</a>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════
+     使用ソフトウェア・ライブラリ
+════════════════════════════════════════════════════════ -->
+<section class="sec">
+  <div class="sec-header">
+    <span class="sec-badge badge-software">ライブラリ</span>
+    <h2 class="sec-title">使用ソフトウェア・ライブラリ</h2>
+  </div>
+  <div class="ref-list">
+
+    <div class="ref-card">
+      <p class="ref-title">Stella-JS（コアライブラリ）<span class="lic lic-mit">MIT</span></p>
+      <p class="ref-author">Takashi Ono</p>
+      <p class="ref-meta">本プロジェクトに内包（<code>src/core/</code> · <code>src/astro/</code>）</p>
+      <div class="ref-usage">
+        <strong>使用モジュール：</strong>
+        <code>bsp-reader.js</code>（BSP/SPK バイナリパーサー）·
+        <code>chebyshev.js</code>（チェビシェフ多項式評価）·
+        <code>timescale.js</code>（JD / ΔT / TDB 変換）·
+        <code>coordinates.js</code>（座標変換・光行差・歳差）·
+        <code>precession.js</code>（Lieske 歳差多項式）·
+        <code>houses.js</code>（ハウスシステム計算）·
+        <code>constants.js</code>（天文定数）
+      </div>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">KaTeX 0.16<span class="lic lic-mit">MIT</span></p>
+      <p class="ref-author">Khan Academy</p>
+      <p class="ref-meta">Fast math typesetting for the web — <a class="ref-link" style="display:inline;" href="https://katex.org/" target="_blank">katex.org</a></p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        全トレースページにおける数式レンダリング（LaTeX → HTML/CSS 変換、ブラウザ内完結）
+      </div>
+      <a class="ref-link" href="https://github.com/KaTeX/KaTeX" target="_blank">GitHub: KaTeX ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Nominatim Geocoding API<span class="lic lic-free">Open Data (ODbL)</span></p>
+      <p class="ref-author">OpenStreetMap Foundation</p>
+      <p class="ref-meta">OpenStreetMap データを使用した地名 → 緯度経度変換 API</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        <code>index.html</code> — 地名検索フォームによる緯度経度自動取得
+      </div>
+      <a class="ref-link" href="https://nominatim.org/" target="_blank">nominatim.org ↗</a>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════
+     照合・検証ツール
+════════════════════════════════════════════════════════ -->
+<section class="sec">
+  <div class="sec-header">
+    <span class="sec-badge badge-verify">照合基準</span>
+    <h2 class="sec-title">照合・検証ツール</h2>
+  </div>
+  <div class="ref-list">
+
+    <div class="ref-card">
+      <p class="ref-title">JPL Horizons Web Interface</p>
+      <p class="ref-author">Jet Propulsion Laboratory, NASA</p>
+      <p class="ref-meta">Solar System Dynamics Group — リアルタイム天体暦照合サービス</p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer A — 惑星黄経・黄緯・距離（of-date 黄道座標、光行時補正後）の照合基準。
+        許容誤差：黄経 0.001° 以内
+      </div>
+      <a class="ref-link" href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">JPL Horizons ↗</a>
+    </div>
+
+    <div class="ref-card">
+      <p class="ref-title">Skyfield（Python 天文計算ライブラリ）</p>
+      <p class="ref-author">Brandon Rhodes</p>
+      <p class="ref-meta">JPL DE440s 直結の高精度天文計算 Python ライブラリ<span class="lic lic-mit">MIT</span></p>
+      <div class="ref-usage">
+        <strong>使用箇所：</strong>
+        Layer B — MC・ASC の独立照合（JPL DE440s を同一データソースとして使用した比較）
+      </div>
+      <a class="ref-link" href="https://rhodesmill.org/skyfield/" target="_blank">skyfield ↗</a>
+    </div>
+
+  </div>
+</section>
+
+<footer>
+  本プロジェクトは研究・教育目的で上記の公開文献・データを参照しています。<br>
+  JPL DE440s エフェメリスは NASA PDS パブリックドメイン。KaTeX は MIT ライセンス。Stella-JS は MIT ライセンス。<br>
+  <a href="changelog.html" style="color:#1a56db; text-decoration:none;">更新履歴</a> ·
+  <a href="index.html"     style="color:#1a56db; text-decoration:none;">トップへ戻る</a>
+</footer>
+
+</body>
+</html>

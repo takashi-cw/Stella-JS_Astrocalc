@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — A-1: JD(UTC) → JD(TDB) → T</title>
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ]
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 860px; margin: 40px auto; padding: 0 24px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.25rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 44px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    .step        { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label  { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note   { font-size: 0.8rem; color: #999; margin-top: 6px; line-height: 1.6; }
+    .val         { font-family: monospace; background: #f7f7f7; padding: 1px 6px; border-radius: 3px; color: #1a73e8; }
+    .chain-arrow { color: #aaa; margin: 0 4px; }
+    .disclaimer  { font-size: 0.8rem; background: #fffde7; border-left: 4px solid #f9a825; padding: 10px 14px; margin: 24px 0 8px; color: #555; line-height: 1.7; }
+    #status      { font-size: 0.8rem; color: #aaa; margin: 8px 0 0; }
+    .ok          { color: #388e3c; font-weight: bold; }
+    .pipeline    { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 0.9rem; }
+    .pipeline-box { background: #e8f0fe; border: 1px solid #aac4f7; border-radius: 4px; padding: 2px 10px; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace Viewer</h1>
+  <p style="color:#888; font-size:0.85rem;">
+    表示実験 — A-1: 時刻系変換パイプライン（UTC → TDB → T）
+  </p>
+
+  <div class="disclaimer">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。<br>
+    これは最適化されたコード表現ではなく、数学的な導出と実装可能な中間ステップを対応させるための表示です。
+  </div>
+
+  <p id="status">Stella-JS 実装値を読み込み中...</p>
+
+  <!-- ─────────────────────────────────────────
+       変換パイプライン全体像
+  ───────────────────────────────────────── -->
+  <h2>変換パイプライン全体像</h2>
+
+  <div class="step">
+    <div class="step-label">概要</div>
+    <div class="pipeline">
+      <span class="pipeline-box">暦日時（UTC）</span>
+      <span class="chain-arrow">→</span>
+      <span class="pipeline-box">JD(UTC)</span>
+      <span class="chain-arrow">→ +ΔT →</span>
+      <span class="pipeline-box">JD(TT)</span>
+      <span class="chain-arrow">→ +δ(TDB-TT) →</span>
+      <span class="pipeline-box">JD(TDB)</span>
+      <span class="chain-arrow">→ (JD−J2000)/36525 →</span>
+      <span class="pipeline-box">T</span>
+    </div>
+    <div class="step-note">
+      BSP ファイル（de440s.bsp）は TDB（太陽系力学時）を入力として要求する。<br>
+      観測・記録された時刻は UTC（協定世界時）のため、この変換が必要になる。
+    </div>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       Step 0: 入力（暦日時 → JD(UTC)）
+  ───────────────────────────────────────── -->
+  <h2>Step 0 — 入力値・JD(UTC) の算出</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    <span id="step0-formula">$Y = ?,\quad M = ?,\quad D = ?,\quad h = ?,\quad m = ?,\quad s = 0$</span>
+    &nbsp;<span id="step0-label">（読み込み中…）</span>
+    <div class="step-note" id="step0-note">UTC：協定世界時。閏秒を含む国際標準時。</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 定義・公式（グレゴリオ暦 → Julian Day Number）</div>
+    <p>1月・2月は前年の 13・14 月として扱う（月をゼロ起点に揃えるための変換）：</p>
+    $$a = \left\lfloor \frac{14 - M}{12} \right\rfloor, \quad
+      y = Y + 4800 - a, \quad
+      m' = M + 12a - 3$$
+    <p>Julian Day Number（JDN、整数部）：</p>
+    $$\text{JDN} = D + \left\lfloor \frac{153m' + 2}{5} \right\rfloor + 365y
+      + \left\lfloor \frac{y}{4} \right\rfloor
+      - \left\lfloor \frac{y}{100} \right\rfloor
+      + \left\lfloor \frac{y}{400} \right\rfloor - 32045$$
+    <p>時刻の小数部を加えて JD（実数）に変換：</p>
+    $$\text{timeFrac} = \frac{h + m/60 + s/3600}{24}, \quad
+      \text{JD} = \text{JDN} - 0.5 + \text{timeFrac}$$
+    <div class="step-note">
+      出典：Jean Meeus『Astronomical Algorithms』第7章（グレゴリオ暦版）。<br>
+      JDN は正午（UT 12:00）起点の整数。JD は正午起点の実数なので <b>−0.5</b> のオフセットが付く。<br>
+      <code>floor(y/4) − floor(y/100) + floor(y/400)</code> がグレゴリオ暦の閏年補正。<br>
+      <code>floor((153m'+2)/5)</code> は月ごとの累積日数（各月が 30 or 31 日の交互パターンを符号化）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 補足：floor() とは</div>
+    <b>floor(x)</b> は「x 以下の最大の整数」を返す関数（切り捨て、負方向）。
+    <div class="step-note" style="margin-top:4px;">
+      例：floor(1.083) = 1 &nbsp;／&nbsp; floor(306.4) = 306 &nbsp;／&nbsp; floor(−0.5) = −1（負の場合は注意）<br>
+      Meeus の公式でこれを使う理由：月・年のインデックスへの変換は整数演算であり、小数部分は不要なため。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入（各項を展開）</div>
+    <span id="jd-utc-val">計算中...</span>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    $\text{JD(UTC)} = $ <span id="jd-utc-out" class="val">...</span>
+    <div class="step-note">
+      J2000.0 の定義値（2451545.0）と完全に一致することが確認できる。<br>
+      時刻 12:00 UTC → timeFrac = 0.5 → JDN − 0.5 + 0.5 = JDN（整数値のまま）。
+    </div>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       Step 1: ΔT（UTC → TT）
+  ───────────────────────────────────────── -->
+  <h2>Step 1 — ΔT の算出（UTC → TT）</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    $\text{JD(UTC)} = $ <span id="s1-in" class="val">...</span>
+    <div class="step-note">Step 0 の出力（グレゴリオ暦 UTC → Julian Date 変換の結果）をそのまま受け取る。</div>
+    <div style="margin-top:8px;" id="s1-year-calc">計算中...</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    $$\Delta T = TT - UTC \quad [\text{秒}]$$
+    <p>2000年前後（1986〜2005年）は Espenak &amp; Meeus の多項式（Morrison &amp; Stephenson 2004 改訂）：</p>
+    $$u = \frac{\text{year} - 2000}{100}, \quad \Delta T = 63.86 + 0.3345\,u - 0.060374\,u^2 + 0.0017275\,u^3 + \cdots \quad [\text{秒}]$$
+    <div class="step-note">
+      出典：Espenak &amp; Meeus『Five Millennium Canon of Solar Eclipses』Appendix.<br>
+      ΔT は地球の自転速度の変化に由来する経験的補正量。2017年以降は IERS 実測値テーブルを使用。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入・中間値</div>
+    <span id="dt-calc">計算中...</span>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    $\Delta T = $ <span id="dt-out" class="val">...</span> 秒
+    <br>
+    $\text{JD(TT)} = \text{JD(UTC)} + \dfrac{\Delta T}{86400} = $ <span id="jd-tt-out" class="val">...</span>
+    <div class="step-note">86400 = 1日の秒数。JD の単位は「日」なので秒を日に換算して加算する。</div>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       Step 2: TDB 補正（TT → TDB）
+  ───────────────────────────────────────── -->
+  <h2>Step 2 — TDB 補正（TT → TDB）</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    $\text{JD(TT)} = $ <span id="s2-in" class="val">...</span>
+    <div class="step-note">Step 1 の出力（JD(UTC) + ΔT/86400）をそのまま受け取る。</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 定義</div>
+    <b>TDB（Barycentric Dynamical Time・太陽系力学時）</b>とは：
+    <div class="step-note" style="margin-top:4px;">
+      太陽系の重心（太陽系バリセンター）を基準にした時刻系。<br>
+      地球は楕円軌道を描くため、相対論的効果（重力ポテンシャルの変化）によって
+      地球上の時計（TT）との間に周期的なずれ（最大 ±1.7 ms）が生じる。<br>
+      BSP ファイルへの惑星位置問い合わせには <b>TDB</b> を使う必要がある。
+    </div>
+    <div style="margin-top:8px;"><b>時刻系の対応関係（数値で見ると）：</b></div>
+    <div id="tdb-chain" class="step-note" style="font-family:monospace;">計算中...</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 公式</div>
+    $$T_{TT} = \frac{\text{JD(TT)} - 2451545.0}{36525}$$
+    $$M = 6.24006 + 628.302 \times T_{TT} \quad [\text{rad}] \quad \text{（地球の平均近点角）}$$
+    $$\delta(\text{TDB} - \text{TT}) = 0.001657 \times \sin\!\bigl(M + 0.01671 \times \sin M\bigr) \quad [\text{秒}]$$
+    $$\text{JD(TDB)} = \text{JD(TT)} + \frac{\delta}{86400}$$
+    <div class="step-note">
+      出典：Fairhead &amp; Bretagnon 1990（精度 0.1 ms の近似式）。<br>
+      J2000.0 付近（$T_{TT} \approx 0$）では $M \approx 6.24$、$\sin M \approx -0.043$ → $\delta \approx -0.00007$ 秒（ほぼゼロ）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入・中間値</div>
+    <span id="tdb-calc">計算中...</span>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    $\delta(\text{TDB}-\text{TT}) = $ <span id="tdb-delta-out" class="val">...</span> 秒
+    <br>
+    $\text{JD(TDB)} = $ <span id="jd-tdb-out" class="val">...</span>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       Step 3: T（ユリウス世紀数）
+  ───────────────────────────────────────── -->
+  <h2>Step 3 — T（ユリウス世紀数）の導出</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    $\text{JD(TDB)} = $ <span id="s3-in" class="val">...</span>
+    <br>
+    $\text{J2000\_JD} = 2451545.0$（定義値）　$\text{JULIAN\_CENTURY} = 36525$（日）
+    <div class="step-note">
+      36525 = 365.25 × 100。1ユリウス世紀 = 100ユリウス年 = 36525日。<br>
+      Stella-JS では <code>constants.js</code> に定数として定義されている。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    $$T = \frac{\text{JD(TDB)} - 2451545.0}{36525}$$
+    <div class="step-note">
+      $T = 0$：J2000.0（2000年1月1日 12:00 TT）<br>
+      $T = 1$：J2100.0（2100年1月1日 12:00 TT）<br>
+      この $T$ を黄道傾斜角・歳差・章動などの多項式近似式の変数として使用する。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入</div>
+    <span id="t-calc">計算中...</span>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    $T = $ <span id="t-out" class="val">...</span>
+    <div class="step-note" id="t-note">...</div>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       まとめ
+  ───────────────────────────────────────── -->
+  <h2>まとめ — 変換チェーン全体</h2>
+
+  <div class="step">
+    <div id="summary">計算中...</div>
+    <div class="step-note">
+      ΔT(UTC→TT)：地球の自転速度変化による経験的補正（秒オーダー）<br>
+      δ(TDB−TT)：地球軌道の楕円性による周期的補正（ミリ秒オーダー、J2000.0 付近は ≒ 0）<br>
+      BSP ファイルへの入力は <b>JD(TDB)</b>。観測時刻（UTC）からここまでが Layer A の入力準備ステップ。
+    </div>
+  </div>
+
+  <!-- ─────────────────────────────────────────
+       実装値を動的に埋め込む
+  ───────────────────────────────────────── -->
+  <script>
+    const v = (id, text) => { document.getElementById(id).textContent = text; };
+    const f = (n, d = 9)  => n.toFixed(d);
+
+    // ── インライン実装（import 不要・数学をそのまま記述） ──
+    // Stella-JS timescale.js / constants.js と同一アルゴリズム
+
+    const J2000_JD       = 2451545.0;
+    const JULIAN_CENTURY = 36525.0;
+
+    // グレゴリオ暦 → Julian Day Number (Meeus Ch.7)
+    function _jdnGregorian(Y, M, D) {
+      const a = Math.floor((14 - M) / 12);
+      const y = Y + 4800 - a;
+      const m = M + 12 * a - 3;
+      return D + Math.floor((153 * m + 2) / 5) + 365 * y
+           + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+    }
+    function dateToJd(Y, M, D, h = 0, min = 0, s = 0) {
+      const jdn      = _jdnGregorian(Y, M, D);
+      const timeFrac = (h + min / 60 + s / 3600) / 24;
+      return jdn - 0.5 + timeFrac;
+    }
+
+    // ΔT（J2000.0 付近 = MODERN_DT テーブル: 1999.0〜2005.999 は 64.184 秒固定）
+    function deltaTFromJd(jd) {
+      const year = 2000 + (jd - J2000_JD) / 365.25;
+      // MODERN_DT テーブル（Stella-JS constants.js と同値）
+      const table = [
+        [1999.0, 64.184], [2005.999, 64.184],
+        [2006.0, 65.184], [2008.999, 65.184],
+        [2009.0, 66.184], [2012.499, 66.184],
+        [2012.5, 67.184], [2015.499, 67.184],
+        [2015.5, 68.184], [2016.999, 68.184],
+        [2017.0, 69.184], [2030.0,   69.184],
+      ];
+      for (let i = 0; i < table.length - 1; i++) {
+        if (year >= table[i][0] && year < table[i+1][0]) {
+          const [y0,dt0] = table[i], [y1,dt1] = table[i+1];
+          return dt0 + (dt1 - dt0) * (year - y0) / (y1 - y0);
+        }
+      }
+      return table[table.length - 1][1];
+    }
+
+    // JD(UTC) → JD(TT)
+    function jdUtcToTt(jdUtc) {
+      return jdUtc + deltaTFromJd(jdUtc) / 86400;
+    }
+
+    // JD(TT) → JD(TDB)  [Fairhead & Bretagnon 1990]
+    function jdTtToTdb(jdTt) {
+      const T = (jdTt - J2000_JD) / JULIAN_CENTURY;
+      const M = 6.24006 + 628.302 * T;
+      const delta = 0.001657 * Math.sin(M + 0.01671 * Math.sin(M));
+      return jdTt + delta / 86400;
+    }
+
+    try {
+
+    // ── Step 0: index.html で設定した値を優先 ─────────────────
+    const _sp = (() => { try { return JSON.parse(localStorage.getItem('calcTraceParams') || 'null'); } catch { return null; } })();
+    const Y  = _sp?.utcY  ?? 2026, Mo = _sp?.utcMo ?? 6,  D  = _sp?.utcD  ?? 4;
+    const hr = _sp?.utcHr ?? 15,   mn = _sp?.utcMn  ?? 52, sc = _sp?.utcSc ?? 0;
+
+    // ── 計算 ─────────────────────────────
+    const jdUtc  = dateToJd(Y, Mo, D, hr, mn, sc);
+    const dt     = deltaTFromJd(jdUtc);                   // ΔT（秒）
+    const jdTt   = jdUtcToTt(jdUtc);                      // JD(TT)
+    const jdTdb  = jdTtToTdb(jdTt);                       // JD(TDB)
+    const T      = (jdTdb - J2000_JD) / JULIAN_CENTURY;  // T
+
+    // TDB 補正の中間値
+    const T_tt   = (jdTt - J2000_JD) / JULIAN_CENTURY;
+    const M_orb  = 6.24006 + 628.302 * T_tt;   // 地球の平均近点角（rad）
+    const delta  = 0.001657 * Math.sin(M_orb + 0.01671 * Math.sin(M_orb));  // 秒
+
+    const year   = 2000 + (jdUtc - J2000_JD) / 365.25;
+    const u      = (year - 2000) / 100;
+
+    // ── 入力値ラベルを動的に更新 ──────────────────────────────
+    {
+      const pad = n => String(n).padStart(2, '0');
+      const utcStr = `${Y}年${Mo}月${D}日 ${pad(hr)}:${pad(mn)}:00 UTC`;
+      const jstDate = new Date(Date.UTC(Y, Mo - 1, D, hr, mn, 0) + 9 * 3600_000);
+      const jp = n => String(n).padStart(2, '0');
+      const jstStr =
+        `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())}` +
+        ` ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+      document.getElementById('step0-formula').textContent =
+        `Y = ${Y},  M = ${Mo},  D = ${D},  h = ${hr},  m = ${mn},  s = ${sc}`;
+      document.getElementById('step0-label').innerHTML =
+        `（${utcStr}）`;
+      document.getElementById('step0-note').innerHTML =
+        `※ 観測時刻は <b>${jstStr}（UTC+9）</b>。計算には UTC を使うため −9時間変換済み。<br>` +
+        `UTC：協定世界時。閏秒を含む国際標準時。`;
+    }
+
+    const a_val   = Math.floor((14 - Mo) / 12);
+    const y_val   = Y + 4800 - a_val;
+    const mp_val  = Mo + 12 * a_val - 3;
+    const term1   = D;
+    const term2   = Math.floor((153 * mp_val + 2) / 5);
+    const term3   = 365 * y_val;
+    const term4   = Math.floor(y_val / 4);
+    const term5   = -Math.floor(y_val / 100);
+    const term6   = Math.floor(y_val / 400);
+    const jdn_val = term1 + term2 + term3 + term4 + term5 + term6 - 32045;
+    const timeFrac = (hr + mn / 60 + sc / 3600) / 24;
+
+    // floor() の内部値（展開表示用）
+    const a_raw      = (14 - Mo) / 12;                  // floor前の実数
+    const term2_num  = 153 * mp_val + 2;                 // 分子
+    const term2_raw  = term2_num / 5;                    // floor前の実数
+    const term4_raw  = y_val / 4;
+    const term5_raw  = y_val / 100;
+    const term6_raw  = y_val / 400;
+
+    const cell  = (s='') => `<td style="padding:2px 8px;">${s}</td>`;
+    const label = (s)    => `<td style="padding:2px 8px; color:#666;">${s}</td>`;
+    const note  = (s)    => `<td style="padding-left:16px; color:#999; font-size:0.82rem;">← ${s}</td>`;
+    const sep   = ()     => `<tr><td colspan="3" style="padding:3px 0; color:#ccc; font-size:0.8rem;">· · ·</td></tr>`;
+
+    document.getElementById('jd-utc-val').innerHTML =
+      `<table style="font-size:0.88rem; font-family:monospace; border-collapse:collapse;">
+
+        <tr>${label('a')}<td style="padding:2px 8px;">(14 &minus; ${Mo}) / 12 = ${14-Mo} / 12 = ${a_raw.toFixed(6)}&hellip;</td>${note('1月は前年13月扱い')}</tr>
+        <tr>${label('')}${cell('floor(' + a_raw.toFixed(6) + '&hellip;) = <b>' + a_val + '</b>')}<td></td></tr>
+
+        <tr>${label('y')}${cell(Y + ' + 4800 &minus; ' + a_val + ' = <b>' + y_val + '</b>')}<td></td></tr>
+
+        <tr>${label("m'")}${cell(Mo + ' + 12&times;' + a_val + ' &minus; 3 = <b>' + mp_val + '</b>')}${note('ゼロ起点の月インデックス')}</tr>
+
+        ${sep()}
+
+        <tr>${label('D')}${cell('= ' + term1)}<td></td></tr>
+
+        <tr>${label('floor((153&times;' + mp_val + '+2)/5)')}<td style="padding:2px 8px;">153&times;${mp_val} + 2 = ${term2_num} &nbsp; → &nbsp; ${term2_num} / 5 = ${term2_raw.toFixed(4)}&hellip;</td>${note('月ごとの累積日数')}</tr>
+        <tr>${label('')}${cell('floor(' + term2_raw.toFixed(4) + '&hellip;) = <b>' + term2 + '</b>')}<td></td></tr>
+
+        <tr>${label('365 &times; ' + y_val)}${cell('= <b>' + term3 + '</b>')}<td></td></tr>
+
+        <tr>${label('floor(' + y_val + '/4)')}${cell(y_val + ' / 4 = ' + term4_raw.toFixed(4) + '&hellip;')}${note('4年閏年')}</tr>
+        <tr>${label('')}${cell('floor(' + term4_raw.toFixed(4) + '&hellip;) = <b>' + term4 + '</b>')}<td></td></tr>
+
+        <tr>${label('&minus;floor(' + y_val + '/100)')}${cell(y_val + ' / 100 = ' + term5_raw.toFixed(4) + '&hellip;')}${note('100年例外')}</tr>
+        <tr>${label('')}${cell('floor(' + term5_raw.toFixed(4) + '&hellip;) = ' + Math.floor(term5_raw) + ' &nbsp;→&nbsp; &minus;' + Math.floor(term5_raw) + ' = <b>' + term5 + '</b>')}<td></td></tr>
+
+        <tr>${label('+floor(' + y_val + '/400)')}${cell(y_val + ' / 400 = ' + term6_raw.toFixed(4) + '&hellip;')}${note('400年復活')}</tr>
+        <tr>${label('')}${cell('floor(' + term6_raw.toFixed(4) + '&hellip;) = <b>+' + term6 + '</b>')}<td></td></tr>
+
+        <tr>${label('&minus;32045')}${cell('= &minus;32045')}${note('起点オフセット')}</tr>
+
+        ${sep()}
+
+        <tr>${label('<b>JDN</b>')}${cell(term1 + ' + ' + term2 + ' + ' + term3 + ' + ' + term4 + ' + (' + term5 + ') + ' + term6 + ' &minus; 32045 = <b>' + jdn_val + '</b>')}<td></td></tr>
+        <tr>${label('timeFrac')}${cell('(' + hr + ' + ' + mn + '/60 + ' + sc + '/3600) / 24 = <b>' + timeFrac + '</b>')}${note('12:00 → 0.5')}</tr>
+        <tr>${label('<b>JD</b>')}${cell(jdn_val + ' &minus; 0.5 + ' + timeFrac + ' = <b>' + f(jdUtc, 1) + '</b>')}<td></td></tr>
+      </table>`;
+    v('jd-utc-out', f(jdUtc, 6));
+    v('status', '✓ Stella-JS 実装値を読み込みました');
+    document.getElementById('status').className = 'ok';
+
+    // ── Step 1 ─────────────────────────
+    v('s1-in', f(jdUtc, 6));
+    document.getElementById('s1-year-calc').innerHTML =
+      `ΔT の多項式は「年（小数）」を変数に取るため、JD から変換する：<br>` +
+      `<div style="margin:6px 0 4px; font-size:0.84rem; color:#555;">` +
+      `<b>J2000_JD = 2451545.0</b>（定義値・天文定数）<br>` +
+      `J2000.0 = 2000年1月1日 12:00 TT を Julian Date で表した値。` +
+      `時刻ゼロ点（エポック）として広く使われる基準点。Stella-JS では <code>constants.js</code> に定数として定義されている。` +
+      `</div>` +
+      `<span style="font-family:monospace; font-size:0.9rem; display:inline-block; margin-top:4px;">` +
+      `year = 2000 + (JD(UTC) &minus; J2000_JD) / 365.25<br>` +
+      `&emsp;&emsp; = 2000 + (${f(jdUtc,6)} &minus; 2451545.0) / 365.25<br>` +
+      `&emsp;&emsp; = 2000 + ${f(jdUtc - J2000_JD, 6)} / 365.25<br>` +
+      `&emsp;&emsp; = <b>${f(year, 6)}</b>` +
+      `</span>`;
+    document.getElementById('dt-calc').innerHTML =
+      `$u$ = (${f(year, 4)} &minus; 2000) / 100 = ${f(u, 8)}<br>` +
+      `$\\Delta T$ &approx; 63.86 + 0.3345 &times; ${f(u,6)} + &hellip; = <b>${f(dt, 4)}</b> 秒（Espenak &amp; Meeus 多項式）`;
+    v('dt-out',    f(dt, 6));
+    v('jd-tt-out', f(jdTt, 9));
+
+    // ── Step 2 ─────────────────────────
+    v('s2-in', f(jdTt, 9));
+    document.getElementById('tdb-chain').innerHTML =
+      `<table style="border-collapse:collapse; line-height:1.9;">` +
+      `<tr><td style="color:#666; padding-right:12px;">JD(UTC)</td><td>= ${f(jdUtc, 9)}</td><td style="padding-left:16px; color:#999;">← Step 0 出力</td></tr>` +
+      `<tr><td style="color:#888;">　+ ΔT / 86400</td><td>= +${f(dt / 86400, 9)}</td><td style="padding-left:16px; color:#999;">← Step 1：${f(dt,4)} 秒 ÷ 86400</td></tr>` +
+      `<tr style="border-top:1px solid #ddd;"><td style="color:#444;"><b>JD(TT)</b></td><td><b>${f(jdTt, 9)}</b></td><td style="padding-left:16px; color:#999;">← Step 1 出力</td></tr>` +
+      `<tr><td style="color:#888;">　+ δ / 86400</td><td>= +${f(delta / 86400, 9)}</td><td style="padding-left:16px; color:#999;">← Step 2：${f(delta,8)} 秒 ÷ 86400</td></tr>` +
+      `<tr style="border-top:1px solid #ddd; background:#e8f0fe;"><td style="color:#000;"><b>JD(TDB)</b></td><td><b>${f(jdTdb, 9)}</b></td><td style="padding-left:16px; color:#555;">← BSP への入力値</td></tr>` +
+      `</table>`;
+    document.getElementById('tdb-calc').innerHTML =
+      `$T_{\\mathrm{TT}}$ = (${f(jdTt,9)} &minus; 2451545.0) / 36525 = ${f(T_tt, 11)}<br>` +
+      `$M$ = 6.24006 + 628.302 &times; ${f(T_tt,11)} = ${f(M_orb, 8)} rad<br>` +
+      `$\\sin M$ = ${Math.sin(M_orb).toFixed(8)}<br>` +
+      `$\\sin(M + 0.01671\\,\\sin M)$ = ${Math.sin(M_orb + 0.01671 * Math.sin(M_orb)).toFixed(8)}<br>` +
+      `$\\delta$ = 0.001657 &times; ${Math.sin(M_orb + 0.01671 * Math.sin(M_orb)).toFixed(8)} = <b>${f(delta, 8)}</b> 秒`;
+    v('tdb-delta-out', f(delta, 8));
+    v('jd-tdb-out',    f(jdTdb, 9));
+
+    // ── Step 3 ─────────────────────────
+    v('s3-in', f(jdTdb, 9));
+    document.getElementById('t-calc').innerHTML =
+      `$T$ = (${f(jdTdb, 9)} &minus; 2451545.0) / 36525<br>` +
+      `&emsp;= ${f(jdTdb - J2000_JD, 9)} / 36525<br>` +
+      `&emsp;= <b>${f(T, 11)}</b>`;
+    v('t-out', f(T, 11));
+    v('t-note',
+      `T ≈ 0 は J2000.0 のすぐ近く。\n` +
+      `別の例：今日 (2026-06-04) の T = ${((dateToJd(2026,6,4) - J2000_JD) / JULIAN_CENTURY).toFixed(8)}`);
+
+    // ── まとめ ─────────────────────────
+    document.getElementById('summary').innerHTML =
+      `<table style="font-family:monospace; font-size:0.9rem; border-collapse:collapse; width:100%;">
+        <tr style="background:#f5f5f5;"><th style="text-align:left;padding:4px 10px;">時刻系</th><th style="padding:4px 10px;">JD 値</th><th style="padding:4px 10px;">累積補正（秒）</th></tr>
+        <tr><td style="padding:4px 10px;">UTC</td><td style="padding:4px 10px;">${f(jdUtc, 9)}</td><td style="padding:4px 10px;">—</td></tr>
+        <tr><td style="padding:4px 10px;">TT</td><td style="padding:4px 10px;">${f(jdTt, 9)}</td><td style="padding:4px 10px;">+${f(dt, 4)} 秒（ΔT）</td></tr>
+        <tr><td style="padding:4px 10px;"><b>TDB</b></td><td style="padding:4px 10px;"><b>${f(jdTdb, 9)}</b></td><td style="padding:4px 10px;">+${f(dt + delta * 86400, 4)} 秒（ΔT + δ）</td></tr>
+        <tr style="background:#e8f0fe;"><td style="padding:4px 10px;"><b>T</b></td><td style="padding:4px 10px;" colspan="2"><b>${f(T, 11)}</b>（BSP 読み込みに使用する値）</td></tr>
+      </table>`;
+
+    } catch(e) {
+      document.getElementById('status').textContent = `エラー: ${e.message}`;
+      document.getElementById('status').style.color = 'red';
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

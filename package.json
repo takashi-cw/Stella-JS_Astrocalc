@@ -1,0 +1,21 @@
+{
+  "name": "stella-js-astrocalc",
+  "version": "0.1.0",
+  "description": "🍎 りんご力学 for Astrocalc — 球面三角法から占星術計算まで、全ステップを展開する計算トレースビューア",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "npx http-server . -p 8080 --cors -c-1"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  },
+  "keywords": [
+    "astrology",
+    "astronomy",
+    "calculation-trace",
+    "stella-js",
+    "japanese"
+  ],
+  "license": "MIT"
+}

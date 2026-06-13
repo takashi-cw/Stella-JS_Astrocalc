@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>更新履歴 — 🍎 りんご力学 for Astrocalc 🧮</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      max-width: 760px;
+      margin: 60px auto;
+      padding: 0 24px;
+      line-height: 1.8;
+      color: #1a1a1a;
+      background: #fafafa;
+    }
+    header { margin-bottom: 48px; }
+    .back {
+      font-size: 0.8rem;
+      color: #1a56db;
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+    .back:hover { text-decoration: underline; }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+      color: #111;
+    }
+    .subtitle { font-size: 0.82rem; color: #888; margin: 0; }
+    .meta     { font-size: 0.75rem; color: #aaa; margin-top: 4px; }
+
+    /* リリースブロック */
+    .release {
+      margin-bottom: 44px;
+    }
+    .release-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1.5px solid #e0e0e0;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .release-date {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #fff;
+      background: #444;
+      padding: 2px 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .release-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #222;
+      margin: 0;
+    }
+
+    /* カテゴリラベル */
+    .cat {
+      display: inline-block;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 1px 6px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .cat-new  { background: #dbeafe; color: #1e40af; }
+    .cat-fix  { background: #fef9c3; color: #854d0e; }
+    .cat-imp  { background: #dcfce7; color: #166534; }
+    .cat-design { background: #f3e8ff; color: #6b21a8; }
+    .cat-infra  { background: #f1f5f9; color: #475569; }
+
+    /* エントリーリスト */
+    .change-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .change-item {
+      display: flex;
+      align-items: baseline;
+      gap: 0;
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.88rem;
+    }
+    .change-item:last-child { border-bottom: none; }
+    .change-body {
+      flex: 1;
+      color: #333;
+    }
+    .change-body code {
+      font-family: monospace;
+      font-size: 0.85em;
+      background: #eee;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .change-sub {
+      display: block;
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 1px;
+      padding-left: 2px;
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 16px;
+      border-top: 1px solid #e0e0e0;
+      font-size: 0.72rem;
+      color: #aaa;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html">← りんご力学 for Astrocalc</a>
+  <h1>更新履歴</h1>
+  <p class="subtitle">Calculation Trace Viewer — 変更ログ</p>
+  <p class="meta">Stella-JS + JPL DE440s BSP · KaTeX · ブラウザ内完結</p>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section class="release">
+  <div class="release-header">
+    <span class="release-date">2026-06-13</span>
+    <h2 class="release-title">🍎 りんご力学 for Astrocalc 独立リポジトリ化 · JSON トレースエクスポート実装</h2>
+  </div>
+  <ul class="change-list">
+
+    <li class="change-item">
+      <span class="cat cat-infra">INFRA</span>
+      <span class="change-body">
+        <code>Stella-JS-Astrocalc</code> として独立リポジトリに移植。Stella-JS への外部依存をゼロにし、GitHub Pages でブラウザ完結で動作するよう自己完結化。
+        <span class="change-sub">src/core/ · src/astro/ · data/catalogs/de440s.bsp を内包。全 import パスを ./src/ に統一。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>calc-all.js</code> — 全層計算トレース JSON エクスポートエンジン追加。
+        <span class="change-sub">Layer A〜F の全計算を「label / ref / formula / inputs / value / unit」構造で JSON 出力。AI による実装検証・別言語移植に使える「実行可能な期待値つき仕様書」として設計。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-imp">IMP</span>
+      <span class="change-body">
+        <code>calc-all.js</code> — 主要な数式をライブラリ黒箱呼び出しではなくインラインで実装・中間値を全記録。
+        <span class="change-sub">JD 算術（a/y/m'/JDN）· ΔT年導出 · TDB 補正（T_TT/M/sinM/δ）· ε 五次多項式（T〜T⁵）· GMST 式（d/T²/T³/各項/LST）· MC/ASC sin/cos 中間値 · Lieske 歳差多項式 · アヤナムシャ J2000 基準値。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-imp">IMP</span>
+      <span class="change-body">
+        Layer F — プライマリーディレクションを太陽のみ → <strong>全7惑星</strong>（☉☽☿♀♂♃♄）に拡張。
+        <span class="change-sub">各惑星の RA/Dec/AD/OA/OA(ASC)/Arc と sin/cos 中間値を全て記録。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>index.html</code> — 「▶ 全層計算 & JSON ダウンロード」ボタン（download-card）追加。
+        <span class="change-sub">進行年数（Layer F）を入力して全層トレース JSON を trace_YYYYMMDD_HHMM_地名.json としてダウンロード。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>params.js</code> — 入力値共有モジュール追加。全11トレースページ間で日時・座標・地名を localStorage で共有。
+        <span class="change-sub">loadParams() / saveParams() / jstStringToUtc() / DEFAULT を提供。index.html に Nominatim 地名検索フォームを追加。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-design">UI</span>
+      <span class="change-body">
+        タイトルを「りんご力学 for calc」→「🍎 りんご力学 for Astrocalc 🧮」に変更。
+      </span>
+    </li>
+
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section class="release">
+  <div class="release-header">
+    <span class="release-date">2026-06-13</span>
+    <h2 class="release-title">Layer D〜F 実装完了 · 全11トレースページ出揃い</h2>
+  </div>
+  <ul class="change-list">
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_lots.html</code> — Layer D: アラビックパーツ 16 ロット + 昼夜判定。
+        <span class="change-sub">昼夜で formula が反転する全16ロット（Al-Biruni §483–539）の計算式・入力値・結果を展開。太陽高度による昼夜判定ステップ付き。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_ayanamsha.html</code> — Layer E: アヤナムシャ 4 系統（Lahiri / Raman / Krishnamurti / Fagan-Bradley）。
+        <span class="change-sub">Lieske 1977 三次多項式による歳差量を全展開。各系統の J2000.0 基準値・歳差モデルの違いを対比表で表示。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_progression.html</code> — Layer F: セカンダリープログレッション / ソーラーアーク / プライマリーディレクション + 3手法比較表。
+        <span class="change-sub">F-1 進行 JD の BSP 再計算・F-2 Solar Arc 一律加算・F-3 of-date ε を用いた AD/OA/Arc 展開・F-4 natal/progressed/directed の3列比較。</span>
+      </span>
+    </li>
+
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section class="release">
+  <div class="release-header">
+    <span class="release-date">2026-06-12〜13</span>
+    <h2 class="release-title">Layer B 全ハウスシステム実装完了</h2>
+  </div>
+  <ul class="change-list">
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_placidus_cusps.html</code> — Placidus 中間カスプ（DSHA / Newton-Raphson 収束 / θ→黄経変換 全展開）。
+        <span class="change-sub">housesPlacidus() 照合：全12カスプ差 0.0000 arcsec。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_placidus_highlat.html</code> — 高緯度帯での Placidus 破綻トレース。
+        <span class="change-sub">破綻条件（|tan φ·tan δ| &gt; 1）の数学的定義・緯度別判定テーブル（0°〜85°）・5都市比較・effectiveHouseSystem() フォールバック動作確認。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_campanus.html</code> — Campanus ハウス計算（外積法・主垂直圏分割・黄道投影 全展開）。
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_regiomontanus.html</code> — Regiomontanus ハウス計算（天の赤道 30° 等分・外積法で黄道投影）。
+        <span class="change-sub">Campanus との設計上の違いを対比表で明示。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_equal_wholesign.html</code> — Equal House / Whole Sign ハウス計算。
+        <span class="change-sub">MC ≠ H10 カスプ（Equal: 31.68'、Whole Sign: 43.70'）を明示。両手法の対比表付き。</span>
+      </span>
+    </li>
+
+  </ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section class="release">
+  <div class="release-header">
+    <span class="release-date">2026-06-11</span>
+    <h2 class="release-title">Layer A〜C 基本実装 · トレースビューア初期公開</h2>
+  </div>
+  <ul class="change-list">
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>layer_a.html</code> — Layer A: 惑星位置計算（BSP チェーン / 光行時 / 光偏差 / 年周光行差 / J2000→of-date 歳差）。
+        <span class="change-sub">月の 32 arcsec 差の原因（UTC vs TDB の +64 秒差）を特定・トレース。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_jd_tdb.html</code> — Layer A-1: 時刻系変換パイプライン（UTC → TDB → T）全中間値展開。
+        <span class="change-sub">JDN 算術・ΔT 多項式・Fairhead & Bretagnon TDB 補正を全展開。</span>
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_angles.html</code> — Layer B: RAMC（GMST 全項展開）· ε（IAU 2006 五次多項式）· MC · ASC 全中間値。
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>trace_house_placement.html</code> — Layer C: 7惑星 × 5ハウスシステムの帰属判定（区間判定式・折り返しケース付き）。
+      </span>
+    </li>
+
+    <li class="change-item">
+      <span class="cat cat-new">NEW</span>
+      <span class="change-body">
+        <code>index.html</code> — トップページ初期公開。計算レイヤー別ナビゲーション構成。
+      </span>
+    </li>
+
+  </ul>
+</section>
+
+<footer>
+  一次資料：Meeus "Astronomical Algorithms" · Ptolemy "Tetrabiblos" · Al-Biruni §483–539 ·
+  Gansten "Primary Directions" · Lieske et al. 1977 · IAU 決議<br>
+  Stella-JS（MIT）/ JPL DE440s（NASA PDS Public Domain）/ KaTeX（MIT）<br>
+  <a href="references.html" style="color:#1a56db; text-decoration:none;">出典・参考文献（詳細）</a> ·
+  <a href="index.html"      style="color:#1a56db; text-decoration:none;">トップへ戻る</a>
+</footer>
+
+</body>
+</html>

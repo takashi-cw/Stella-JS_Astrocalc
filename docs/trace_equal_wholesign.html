@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — Equal House / Whole Sign</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 920px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h2.eq   { background: #f0f4ff; border-left-color: #4466cc; }
+    h2.ws   { background: #f0fff4; border-left-color: #228844; }
+    h2.warn { background: #fff4f0; border-left-color: #cc4422; }
+    .step      { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label{ font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .ok  { color: #1a8a1a; }
+    .err { color: #c00; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace th.eq { background: #e8eeff; }
+    table.trace th.ws { background: #e8ffee; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .dms { font-family: monospace; font-weight: bold; }
+    .badge-eq { background:#4466cc; color:#fff; font-size:0.72rem; padding:1px 6px; border-radius:3px; }
+    .badge-ws { background:#228844; color:#fff; font-size:0.72rem; padding:1px 6px; border-radius:3px; }
+    .highlight { background: #fffbe6; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — Equal House（B-9）/ Whole Sign（B-10）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_angles.html">B-1〜4: RAMC → ε → MC → ASC</a> ·
+    <a href="trace_regiomontanus.html">B-8: Regiomontanus</a> ·
+    <a href="trace_house_placement.html">C-1: 天体ハウス帰属 →</a>
+  </div>
+  <p style="color:#888; font-size:0.85rem;">
+    <span id="page-input-hint">入力例：読み込み中…</span>
+  </p>
+  <p style="font-size:0.82rem; color:#a05000; background:#fff8ee; border:1px solid #f0c060; padding:8px 14px; border-radius:4px;">
+    ⚑ このページは<strong>占星術の設計上の選択</strong>（ハウス分割）を扱います。
+    前段の <a href="trace_angles.html#layer-boundary">trace_angles.html</a> までが天文計算であり、
+    Equal House・Whole Sign で分割するという選択には天文的な必然性はありません。
+  </p>
+  <p style="font-size:0.82rem; color:#555; background:#f9f9f9; border:1px solid #ddd; padding:8px 14px; border-radius:4px;">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。
+  </p>
+  <div id="status">Stella-JS を読み込み中…</div>
+
+  <!-- ===== 2システムの比較概要 ===== -->
+  <h2>2 システムの概要比較</h2>
+  <div class="step">
+    <div class="step-label">② 定義の対比</div>
+    <table class="trace">
+      <tr><th>項目</th><th class="eq">Equal House（B-9）</th><th class="ws">Whole Sign（B-10）</th></tr>
+      <tr><td>H1 の起点</td><td><strong>ASC の黄経そのもの</strong></td><td><strong>ASC が属する宮の 0°</strong></td></tr>
+      <tr><td>分割単位</td><td colspan="2" style="text-align:center;">黄道上で 30° ずつ等分</td></tr>
+      <tr><td>使う変数</td><td>ASC のみ（ε・φ 不要）</td><td>ASC のみ（ε・φ 不要）</td></tr>
+      <tr><td>緯度の影響</td><td colspan="2" style="text-align:center;">なし（ASC の計算には φ・ε が必要だが、その後の分割では不要）</td></tr>
+      <tr><td>MC と H10</td><td colspan="2" style="text-align:center; color:#c00;"><strong>一般に H10 ≠ MC</strong>（後述）</td></tr>
+      <tr><td>投影・ベクトル計算</td><td colspan="2" style="text-align:center;">不要（加算のみ）</td></tr>
+      <tr><td>高緯度での破綻</td><td colspan="2" style="text-align:center;">なし（ASC 計算時の問題は B-6 参照）</td></tr>
+    </table>
+    <div class="step-note">
+      Placidus・Campanus・Regiomontanus は「3次元の天球を何らかの大円で等分し、黄道に投影する」。<br>
+      Equal House・Whole Sign は「黄道を直接等分する」。計算量が桁違いに少ない。
+    </div>
+  </div>
+
+  <!-- ===== 入力値 ===== -->
+  <h2>入力値（B-1〜B-4 の出力を受ける）</h2>
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    <div id="input-summary">読み込み中…</div>
+  </div>
+
+  <!-- ===== Equal House ===== -->
+  <h2 class="eq">Equal House（B-9）— 計算トレース</h2>
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    <p>ASC を H1 の起点とし、黄道上で 30° ずつ加算する：</p>
+    $$\lambda_{Hi} = (\text{ASC} + (i-1) \times 30°) \bmod 360°, \qquad i = 1, 2, \ldots, 12$$
+    <table class="trace" style="font-size:0.82rem;margin:6px 0 10px;">
+      <tr><th>$i$（ハウス番号）</th><th>$(i-1)\times30°$（ASC からの加算量）</th><th>対応カスプ</th></tr>
+      <tr><td>1</td><td>$(1-1)\times30° = 0°$</td><td>H1 = ASC そのもの</td></tr>
+      <tr><td>2</td><td>$(2-1)\times30° = 30°$</td><td>H2</td></tr>
+      <tr><td>3</td><td>$(3-1)\times30° = 60°$</td><td>H3</td></tr>
+      <tr><td style="color:#888;">⋮</td><td style="color:#888;">⋮</td><td style="color:#888;">⋮</td></tr>
+      <tr><td>10</td><td>$(10-1)\times30° = 270°$</td><td>H10（≠ MC、後述）</td></tr>
+      <tr><td style="color:#888;">⋮</td><td style="color:#888;">⋮</td><td style="color:#888;">⋮</td></tr>
+      <tr><td>12</td><td>$(12-1)\times30° = 330°$</td><td>H12</td></tr>
+    </table>
+    <div class="step-note">
+      出典：Holden "The Elements of House Division"（最も古典的・単純な定義）。<br>
+      全ハウスが等しく 30° であるため「Equal」House と呼ばれる。
+      黄道上で等分するため、緯度・ε の影響を受けない（ASC の計算後は加算のみ）。
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-label">③④ 代入・展開</div>
+    <p style="font-size:0.82rem;color:#555;margin:0 0 8px;">
+      ① 一般式 → ② ASC の数値を代入 → ③ 評価結果（mod 360° 適用後）
+    </p>
+    <div id="eq-trace">計算中…</div>
+  </div>
+
+  <!-- ===== Whole Sign ===== -->
+  <h2 class="ws">Whole Sign（B-10）— 計算トレース</h2>
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    <p>ASC が属する宮の 0° を H1 の起点とし、黄道上で 30° ずつ加算する：</p>
+    $$\lambda_0 = \left\lfloor \frac{\text{ASC}}{30°} \right\rfloor \times 30°
+      \qquad \text{（ASC が属する宮の 0°）}$$
+    $$\lambda_{Hi} = (\lambda_0 + (i-1) \times 30°) \bmod 360°, \qquad i = 1, 2, \ldots, 12$$
+    <div class="step-note">
+      出典：ヘレニズム占星術（古典的定義）。現代では「整星座ハウス」とも呼ばれる。<br>
+      H1 の起点が宮の 0° に固定されるため、ASC は H1 内のどこかに浮く（H1 の起点ではない）。<br>
+      Equal House との差は「H1 の起点が ASC 自身か、宮の 0° か」だけ。
+    </div>
+  </div>
+  <div class="step">
+    <div class="step-label">③④ 代入・展開</div>
+    <p style="font-size:0.82rem;color:#555;margin:0 0 8px;">
+      ① $\lambda_0$（宮の 0°）を確定 → ② 各カスプを計算
+    </p>
+    <div id="ws-trace">計算中…</div>
+  </div>
+
+  <!-- ===== MC ≠ H10 問題 ===== -->
+  <h2 class="warn">⚠ 重要：MC と H10 カスプは一般に一致しない</h2>
+  <div class="step" style="border-left-color:#cc4422;">
+    <div class="step-label" style="color:#cc4422;">設計上の注意点</div>
+    <p>
+      MC（Medium Coeli）は<strong>天文学的に定義された点</strong>（子午線と黄道の交点）。<br>
+      Equal House・Whole Sign の「H10 カスプ」は<strong>ASC からの加算で決まる点</strong>。<br>
+      両者は一般に異なる。
+    </p>
+    <div id="mc-h10-compare">計算中…</div>
+    <div class="step-note" style="margin-top:10px;">
+      <strong>ソフトウェアの落とし穴：</strong>
+      多くの占星術ソフトは Equal House チャートでも「H10 の位置に MC を表示」する。
+      これは H10 カスプ（ASC+270°）と MC（子午線×黄道）を同一視しており、
+      本来は別の値である。<br><br>
+      正確な表示は「H10 カスプ = ${asc}+270°」と「MC = ${mc}（軸点として別表示）」を
+      分けて示すべき。<code>housesEqual()</code> の戻り値も
+      <code>cusps</code>（H10 カスプ）と <code>angles.mc</code>（天文的 MC）を別々に返す。
+    </div>
+  </div>
+
+  <!-- ===== Equal vs Whole Sign 対比 ===== -->
+  <h2>Equal House vs Whole Sign — カスプ対比</h2>
+  <div class="step">
+    <div id="side-by-side">計算中…</div>
+    <div class="step-note">
+      今回の例（ASC = 牡羊座 1°15'）では、牡羊座の 0° が ASC に極めて近いため
+      Equal House と Whole Sign の差は小さい。<br>
+      ASC が宮の中央付近（例：獅子座 15°）のとき、差は最大 15° になる。
+    </div>
+  </div>
+
+  <!-- ===== 照合 ===== -->
+  <h2>Stella-JS 照合</h2>
+  <div class="step">
+    <div id="verify">計算中…</div>
+  </div>
+
+  <script type="module">
+    import { calculateMcAsc, normAngle }
+      from './src/astro/coordinates.js';
+    import { housesEqual, housesWholeSigns }
+      from './src/astro/houses.js';
+    import { dateToJd }
+      from './src/core/timescale.js';
+    import { getParams } from './params.js';
+
+    const f = (v, d) => v.toFixed(d);
+    function ih(id, html) { document.getElementById(id).innerHTML = html; }
+
+    const SIGNS = ['牡羊座','牡牛座','双子座','蟹座','獅子座','乙女座',
+                   '天秤座','蠍座','射手座','山羊座','水瓶座','魚座'];
+    function toDMS(deg) {
+      const abs = Math.abs(deg);
+      const d   = Math.floor(abs);
+      const m   = Math.floor((abs-d)*60);
+      const s   = ((abs-d)*60-m)*60;
+      return `${d}°${String(m).padStart(2,'0')}'${f(s,1)}"`;
+    }
+    function toSign(deg) {
+      const n  = ((deg%360)+360)%360;
+      const si = Math.floor(n/30);
+      const r  = n - si*30;
+      return `${SIGNS[si]} ${Math.floor(r)}°${String(Math.floor((r-Math.floor(r))*60)).padStart(2,'0')}'`;
+    }
+
+    try {
+      const { Y, Mo, D, hr, mn, sc, LAT, LON, locationName } = getParams();
+
+      // ── 入力ヒント更新 ──────────────────────────────────────────────────────
+      {
+        const pad = n => String(n).padStart(2,'0');
+        const utcStr  = `${Y}-${pad(Mo)}-${pad(D)} ${pad(hr)}:${pad(mn)}:00 UTC`;
+        const jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,0) + 9*3600_000);
+        const jp = n => String(n).padStart(2,'0');
+        const jstStr  = `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())} ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+        const locStr  = locationName ? `${locationName}（${LAT.toFixed(4)}°N）` : `${LAT.toFixed(4)}°N`;
+        document.getElementById('page-input-hint').textContent =
+          `入力：${jstStr}（= ${utcStr}） / ${locStr}`;
+      }
+
+      const jd = dateToJd(Y, Mo, D, hr, mn, sc);
+      const { mc, asc } = calculateMcAsc(jd, LAT, LON);
+      const desc = normAngle(asc+180), ic = normAngle(mc+180);
+
+      // ── 入力値 ─────────────────────────────────────────────────────────────
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>変数</th><th>説明</th><th>値</th></tr>` +
+        `<tr><td>ASC（H1 の起点）</td><td>← trace_angles.html Step 3</td><td><b>${f(asc,6)}°</b>（${toSign(asc)}）</td></tr>` +
+        `<tr><td>MC</td><td>← trace_angles.html Step 2（軸点。H10 カスプとは別）</td><td><b>${f(mc,6)}°</b>（${toSign(mc)}）</td></tr>` +
+        `<tr><td>φ・ε・RAMC</td><td>Equal House・Whole Sign の分割には不使用</td><td style="color:#888;">（参照不要）</td></tr>` +
+        `</table>`
+      );
+
+      // ── Equal House トレース ───────────────────────────────────────────────
+      const eqCusps = Array.from({length:12}, (_,i) => normAngle(asc + i*30));
+      const eqRows = eqCusps.map((lam, i) => {
+        const n = i;
+        return `<tr${i===9?' class="highlight"':''}>` +
+          `<td><b>H${i+1}</b></td>` +
+          `<td>① $\\lambda_{H${i+1}} = (\\text{ASC} + ${n} \\times 30°) \\bmod 360°$</td>` +
+          `<td>② $= (${f(asc,4)}° + ${n*30}°) \\bmod 360°$</td>` +
+          `<td class="dms">③ <b>${f(lam,6)}°</b></td>` +
+          `<td>${toSign(lam)}</td>` +
+          `</tr>`;
+      }).join('');
+      ih('eq-trace',
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr><th>カスプ</th><th>① 一般式</th><th>② 数値代入</th><th>③ 評価結果</th><th>宮</th></tr>` +
+        eqRows +
+        `</table>` +
+        `<p style="font-size:0.78rem;color:#888;margin-top:4px;">
+           ※ H10（黄色）は ASC + 9×30° = ASC + 270°。MC（${f(mc,4)}°）とは異なる。</p>`
+      );
+
+      // ── Whole Sign トレース ────────────────────────────────────────────────
+      const wsStart  = Math.floor(asc/30)*30;
+      const wsSignIdx = Math.floor(asc/30);
+      const wsCusps  = Array.from({length:12}, (_,i) => normAngle(wsStart + i*30));
+      const wsRows   = wsCusps.map((lam, i) => {
+        return `<tr${i===9?' class="highlight"':''}>` +
+          `<td><b>H${i+1}</b></td>` +
+          `<td>① $\\lambda_{H${i+1}} = (\\lambda_0 + ${i} \\times 30°) \\bmod 360°$</td>` +
+          `<td>② $= (${f(wsStart,1)}° + ${i*30}°) \\bmod 360°$</td>` +
+          `<td class="dms">③ <b>${f(lam,6)}°</b></td>` +
+          `<td>${toSign(lam)}</td>` +
+          `</tr>`;
+      }).join('');
+      ih('ws-trace',
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr>` +
+          `<th colspan="5" style="background:#e8ffee;text-align:left;font-weight:normal;font-size:0.8rem;">` +
+          `λ₀ の確定：ASC = ${f(asc,6)}°（${toSign(asc)}）→ ` +
+          `$\\lambda_0 = \\lfloor ${f(asc,4)}° \\div 30° \\rfloor \\times 30° = ${wsSignIdx} \\times 30° = $ <b>${f(wsStart,1)}°</b>（${SIGNS[wsSignIdx]} 0°）` +
+          `</th>` +
+        `</tr>` +
+        `<tr><th>カスプ</th><th>① 一般式</th><th>② 数値代入</th><th>③ 評価結果</th><th>宮</th></tr>` +
+        wsRows +
+        `</table>` +
+        `<p style="font-size:0.78rem;color:#555;margin-top:4px;">
+           ASC（${f(asc,4)}°）は H1（${f(wsCusps[0],1)}°〜${f(wsCusps[1],1)}°）内に浮く。H1 の起点ではない。</p>`
+      );
+
+      // ── MC vs H10 比較 ─────────────────────────────────────────────────────
+      const eqH10   = eqCusps[9];
+      const wsH10   = wsCusps[9];
+      const diffEq  = Math.abs(eqH10 - mc);
+      const diffWs  = Math.abs(wsH10 - mc);
+      const fDiff = d => `${Math.floor(d*60)}'${f((d*60-Math.floor(d*60))*60,0)}"`;
+
+      ih('mc-h10-compare',
+        `<table class="trace">` +
+        `<tr><th>システム</th><th>H10 カスプ（= ASC + 270°）</th><th>MC（天文的軸点）</th><th>差</th></tr>` +
+        `<tr>` +
+          `<td><span class="badge-eq">Equal</span></td>` +
+          `<td class="dms">${f(eqH10,6)}°（${toSign(eqH10)}）</td>` +
+          `<td class="dms">${f(mc,6)}°（${toSign(mc)}）</td>` +
+          `<td class="err" style="font-family:monospace;">${fDiff(diffEq)}（${f(diffEq,4)}°）</td>` +
+        `</tr>` +
+        `<tr>` +
+          `<td><span class="badge-ws">Whole Sign</span></td>` +
+          `<td class="dms">${f(wsH10,6)}°（${toSign(wsH10)}）</td>` +
+          `<td class="dms">${f(mc,6)}°（${toSign(mc)}）</td>` +
+          `<td class="err" style="font-family:monospace;">${fDiff(diffWs)}（${f(diffWs,4)}°）</td>` +
+        `</tr>` +
+        `</table>` +
+        `<p style="font-size:0.82rem;color:#555;margin-top:6px;">` +
+        `MC が H10 カスプと一致するのは、ASC と MC の間隔がちょうど 270° のときだけ。` +
+        `一般にはずれる。</p>`
+      );
+
+      // ── 対比表 ─────────────────────────────────────────────────────────────
+      const sideBySideRows = Array.from({length:12}, (_,i) => {
+        const eq = eqCusps[i], ws = wsCusps[i];
+        const diffDeg = ((eq - ws + 360) % 360);
+        const diffMin = Math.round(diffDeg * 60);
+        return `<tr>` +
+          `<td><b>H${i+1}</b></td>` +
+          `<td>${f(eq,4)}°</td><td>${toSign(eq)}</td>` +
+          `<td>${f(ws,4)}°</td><td>${toSign(ws)}</td>` +
+          `<td style="font-family:monospace;color:${diffMin===0?'#888':'#c60'};">${diffMin === 0 ? '0\'' : diffMin + '\''}</td>` +
+          `</tr>`;
+      }).join('');
+      ih('side-by-side',
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr>` +
+          `<th>カスプ</th>` +
+          `<th class="eq">Equal 黄経</th><th class="eq">Equal 宮</th>` +
+          `<th class="ws">Whole Sign 黄経</th><th class="ws">Whole Sign 宮</th>` +
+          `<th>差</th>` +
+        `</tr>` +
+        sideBySideRows +
+        `</table>`
+      );
+
+      // ── 照合 ──────────────────────────────────────────────────────────────
+      const refEq = housesEqual(jd, LAT, LON);
+      const refWs = housesWholeSigns(jd, LAT, LON);
+
+      const verifyBlock = (cusps, ref, label, badge) =>
+        cusps.map((mine, i) => {
+          const diff = Math.abs(mine - ref.cusps[i]) * 3600;
+          return `<tr>` +
+            (i === 0
+              ? `<td rowspan="12" style="vertical-align:middle;text-align:center;"><span class="${badge}">${label}</span></td>`
+              : '') +
+            `<td>H${i+1}</td>` +
+            `<td>${f(mine,6)}°</td>` +
+            `<td>${f(ref.cusps[i],6)}°</td>` +
+            `<td class="ok">${f(diff,4)} arcsec</td>` +
+            `</tr>`;
+        }).join('');
+
+      ih('verify',
+        `<table class="trace">` +
+        `<tr><th>システム</th><th>カスプ</th><th>本トレース</th><th>Stella-JS</th><th>差</th></tr>` +
+        verifyBlock(eqCusps, refEq, 'Equal',      'badge-eq') +
+        `<tr><td colspan="5" style="border:none;padding:4px;background:#f9f9f9;"></td></tr>` +
+        verifyBlock(wsCusps, refWs, 'Whole Sign', 'badge-ws') +
+        `</table>`
+      );
+
+      document.getElementById('status').innerHTML =
+        '<span class="ok">✓ Stella-JS の読み込みと計算完了</span>';
+
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$',  right: '$',  display: false },
+        ],
+        throwOnError: false,
+      });
+
+    } catch(e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

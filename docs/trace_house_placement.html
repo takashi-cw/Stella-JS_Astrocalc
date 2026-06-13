@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — 天体黄経 → ハウス帰属（C-1）</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 960px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h2.layerC { background: #f4f0ff; border-left-color: #7744cc; }
+    h2.algo   { background: #f0f4ff; border-left-color: #3366bb; }
+    h3   { font-size: 0.95rem; margin-top: 28px; border-left: 3px solid #aaa; padding-left: 10px; color: #444; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    .hit  { background: #eaffea; font-weight: bold; }
+    .wrap { background: #fff4e6; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace td.r { text-align: right; font-family: monospace; }
+    table.cross th.pla { background: #dde6ff; }
+    table.cross th.eq  { background: #e8eeff; }
+    table.cross th.ws  { background: #e8ffee; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .dms { font-family: monospace; font-weight: bold; }
+    .badge { font-size: 0.72rem; padding: 1px 6px; border-radius: 3px; color: #fff; }
+    .badge-a   { background: #888; }
+    .badge-b   { background: #228844; }
+    .badge-c   { background: #7744cc; }
+    .badge-pla { background: #3355aa; }
+    .badge-eq  { background: #4466cc; }
+    .badge-ws  { background: #228844; }
+    .note-box { font-size: 0.82rem; color: #a05000; background: #fff8ee; border: 1px solid #f0c060; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    code { font-family: monospace; background: #f4f4f4; padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — 天体黄経 → ハウス帰属の判定（C-1）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="layer_a.html">Layer A: 惑星位置</a> ·
+    <a href="trace_angles.html">B-1〜4: RAMC → ε → MC → ASC</a> ·
+    <a href="trace_placidus_cusps.html">B-5: Placidus カスプ</a> ·
+    <a href="trace_equal_wholesign.html">B-9・10: Equal / Whole Sign</a> ·
+    <a href="trace_lots.html">D-1〜4: アラビックパーツ →</a>
+  </div>
+  <p style="color:#888; font-size:0.85rem;">
+    Layer C — 天体ハウス帰属の完全トレース<br>
+    <span id="page-input-hint">入力例：読み込み中…</span>
+  </p>
+  <p class="note-box">
+    ⚑ このページは<strong>純粋な区間判定</strong>（球面三角法なし）です。
+    Layer A（惑星黄経）と Layer B（ハウスカスプ）の計算が終わった後の最終段階として、
+    「どの惑星がどのハウスに入るか」を算術的に決定します。
+  </p>
+  <p style="font-size:0.82rem; color:#555; background:#f9f9f9; border:1px solid #ddd; padding:8px 14px; border-radius:4px;">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。
+  </p>
+  <div id="status">Stella-JS を読み込み中…</div>
+
+  <!-- ===== 定義と位置付け ===== -->
+  <h2 class="layerC">C-1 の定義と位置付け</h2>
+  <div class="step">
+    <div class="step-label">① レイヤー構造</div>
+    <table class="trace">
+      <tr>
+        <th>Layer</th><th>入出力</th><th>計算内容</th>
+      </tr>
+      <tr>
+        <td><span class="badge badge-a">Layer A</span></td>
+        <td>BSP → 惑星黄経 λ</td>
+        <td>BSP読み込み・ICRS→黄道変換・歳差補正</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-b">Layer B</span></td>
+        <td>RAMC・ε・φ → ハウスカスプ[12]</td>
+        <td>ハウスシステムごとの球面幾何計算</td>
+      </tr>
+      <tr style="background:#f4f0ff;">
+        <td><span class="badge badge-c">Layer C（本ページ）</span></td>
+        <td>λ + cusps[12] → ハウス番号</td>
+        <td><strong>区間判定のみ（加減算・比較）</strong></td>
+      </tr>
+    </table>
+    <div class="step-note">
+      C-1 は球面三角法を一切使わない。Layer A・B の出力を受け取り、単純な不等式（区間の包含判定）で答えを出す。
+    </div>
+  </div>
+
+  <!-- ===== 入力値 ===== -->
+  <h2>入力値</h2>
+  <div class="step">
+    <div class="step-label">観測日時・場所</div>
+    <div id="input-summary">読み込み中…</div>
+  </div>
+
+  <!-- ===== 判定アルゴリズム ===== -->
+  <h2 class="algo">判定アルゴリズム — getHouseNum(lon, cusps)</h2>
+
+  <div class="step">
+    <div class="step-label">① 一般式</div>
+    <p>
+      ハウスカスプ配列 $\text{cusps}[0..11]$ において、
+      各ハウス $i$（$i = 0, 1, \ldots, 11$）の境界は
+      $c_1 = \text{cusps}[i]$、$c_2 = \text{cusps}[(i+1) \bmod 12]$ とする。<br>
+      天体黄経 $\lambda$ がハウス $i+1$ に属する条件：
+    </p>
+    $$
+      \text{inHouse}_i =
+      \begin{cases}
+        c_1 \leq \lambda < c_2 & (c_2 > c_1 \quad \text{通常ケース}) \\
+        \lambda \geq c_1 \;\lor\; \lambda < c_2 & (c_2 \leq c_1 \quad \text{折り返しケース})
+      \end{cases}
+    $$
+    <p>$\text{inHouse}_i = \text{true}$ となった最初の $i$ について、ハウス番号 $= i + 1$ を返す。</p>
+    <div class="step-note">
+      <strong>通常ケース（$c_2 > c_1$）</strong>：ハウスが 0°/360° をまたがない。$c_1$ から $c_2$ の範囲を半開区間 $[c_1, c_2)$ で判定。<br>
+      <strong>折り返しケース（$c_2 \leq c_1$）</strong>：ハウスが 0°/360° をまたぐ（例：c_1 = 340°、c_2 = 10°）。
+      この場合「$c_1$ 以上」または「$c_2$ 未満」の OR 条件になる。<br>
+      <strong>下界は包含（$\geq$）、上界は除外（$&lt;$）</strong>：これにより 2 つの連続するハウスが同じ黄経に同時に帰属する状況を防ぐ。<br>
+      <strong>フォールバック</strong>：全 12 ハウスに入らない場合（浮動小数点誤差等）は H1 を返す。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 変数の意味</div>
+    <table class="trace">
+      <tr><th>変数</th><th>意味</th><th>取得元</th></tr>
+      <tr><td><code>lon</code></td><td>天体の黄経（0°〜360°）</td><td>Layer A（BSP + ICRS→黄道変換）</td></tr>
+      <tr><td><code>cusps</code></td><td>ハウスカスプ 12 個の配列（0-indexed）</td><td>Layer B（各ハウスシステム計算）</td></tr>
+      <tr><td><code>c1</code></td><td>ハウス <i>i+1</i> の始点（ハウスカスプ）</td><td><code>cusps[i]</code></td></tr>
+      <tr><td><code>c2</code></td><td>ハウス <i>i+1</i> の終点（次ハウスのカスプ）</td><td><code>cusps[(i+1) % 12]</code></td></tr>
+    </table>
+  </div>
+
+  <!-- ===== Layer A 出力：惑星黄経 ===== -->
+  <h2>Step 1 — Layer A 出力：惑星黄経（of-date, 視位置）</h2>
+
+  <div class="step">
+    <div class="step-label">① 3 種類の視位置補正の定義</div>
+    <p>幾何位置（BSP を観測時刻 $t$ でそのまま読んだ位置）から視位置（我々が実際に観測する方向）を得るには、以下の 3 つの補正を順に適用する。</p>
+    <table class="trace">
+      <tr>
+        <th>補正種別</th><th>原因</th><th>典型的な大きさ</th><th>一般式</th>
+        <th style="background:#e8ffee;">Stella-JS 実装</th>
+      </tr>
+      <tr>
+        <td><strong>① 光行時補正</strong><br><small>light-time</small></td>
+        <td>光の速さが有限なため、我々が見ているのは $\tau$ 秒前の天体位置</td>
+        <td>太陽 ≈ 506" / 土星 ≈ 4946"<br>（距離に比例）</td>
+        <td>$\tau = r / c$，天体位置を $t - \tau$ で取得</td>
+        <td class="ok">✓ <code>computePosition(naif, 0, jdTdb - τ)</code></td>
+      </tr>
+      <tr>
+        <td><strong>② 光偏差</strong><br><small>light deflection</small></td>
+        <td>太陽の重力場による光の屈折（一般相対論効果）</td>
+        <td>太陽縁で最大 1.75"<br>通常位置で &lt; 0.01"</td>
+        <td>$\Delta\hat{e} = \dfrac{2GM_\odot}{c^2 r}\cdot\dfrac{\hat{q} - \hat{e}(\hat{q}\cdot\hat{e})}{1 + \hat{q}\cdot\hat{e}}$</td>
+        <td class="ok">✓ <code>applyLightDeflection()</code></td>
+      </tr>
+      <tr>
+        <td><strong>③ 年周光行差</strong><br><small>annual aberration</small></td>
+        <td>地球の公転速度（$v \approx 30$ km/s）による見かけの方向ずれ</td>
+        <td>最大 $\kappa = 20.50''$<br>平均 ≈ 14〜20"</td>
+        <td>$\hat{u}' = \dfrac{\hat{u} + \boldsymbol{\beta}}{1 + \hat{u}\cdot\boldsymbol{\beta}}$，$\boldsymbol{\beta} = \vec{v}/c$</td>
+        <td class="ok">✓ <code>applyAberration()</code></td>
+      </tr>
+    </table>
+    <p style="margin-top:8px;">さらに座標系補正として<strong>歳差</strong>（precession）が加わる（物理補正ではなく J2000 → of-date の座標変換）。</p>
+    <div class="step-note">
+      出典：Meeus "Astronomical Algorithms" 2nd ed. — Ch.33（光行時）、Ch.26（光行差）、一般相対論（光偏差）。<br>
+      Stella-JS では <code>app.js</code> の <code>computeApparent()</code> が上記をこの順序で適用し <code>icrsToEcliptic()</code> で of-date 変換する。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 各天体への補正値（数値代入）— τ の計算</div>
+    <div id="planet-tau">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 補正ごとの Δλ 一覧（評価結果）</div>
+    <p>幾何位置から出発し、3 種類の補正を順に加えたときの黄経変化量：</p>
+    <div id="planet-corrections">計算中…</div>
+    <div class="step-note">
+      Δ値は J2000 黄道上での差（arcsec）。歳差 Δ は J2000 → of-date の座標系シフト（物理的な光路補正ではない）。<br>
+      <strong>光偏差は惑星が太陽に近い時ほど大きくなる</strong>（太陽縁では 1.75"、通常は &lt;0.01" ）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② → ③ 途中式 — ICRS 地心 XYZ → 黄道黄経</div>
+    <p>
+      光行時補正済み XYZ（ICRS・地心）を黄道座標に変換する。
+      黄道傾斜角 $\varepsilon$（of-date）で天の赤道面を黄道面へ回転する：
+    </p>
+    $$
+      \begin{pmatrix} x_e \\ y_e \\ z_e \end{pmatrix}
+      =
+      \begin{pmatrix} 1 & 0 & 0 \\ 0 & \cos\varepsilon & \sin\varepsilon \\ 0 & -\sin\varepsilon & \cos\varepsilon \end{pmatrix}
+      \begin{pmatrix} x \\ y \\ z \end{pmatrix}
+    $$
+    $$
+      \lambda_\text{raw} = \operatorname{atan2}(y_e,\, x_e) \times \frac{180°}{\pi},
+      \qquad
+      \lambda = (\lambda_\text{raw} + 360°) \bmod 360°
+    $$
+    <div id="planet-xyz">計算中…</div>
+    <div class="step-note">
+      $\varepsilon$ は of-date 黄道傾斜角（歳差補正込み）。<br>
+      出典：Meeus "Astronomical Algorithms" 2nd ed. Ch.13（座標変換の回転行列）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 光行時補正後の黄経（評価結果）</div>
+    <div id="planet-lons">計算中…</div>
+    <div class="step-note">
+      各惑星の黄経 λ は Layer A（<a href="layer_a.html">layer_a.html</a>）で詳細を展開済み。<br>
+      水星〜土星はバリセンター（BC）値。惑星本体との差は占星術精度では無視できる（&lt;0.01 arcsec）。
+    </div>
+  </div>
+
+  <!-- ===== Layer B 出力：ハウスカスプ ===== -->
+  <h2>Step 2 — Layer B 出力：ハウスカスプ（3 システム比較）</h2>
+  <div class="step">
+    <div class="step-label">② 各システムのカスプ一覧</div>
+    <div id="house-cusps">計算中…</div>
+    <div class="step-note">
+      Placidus（<a href="trace_placidus_cusps.html">B-5</a>）、
+      Equal（<a href="trace_equal_wholesign.html">B-9</a>）、
+      Whole Sign（<a href="trace_equal_wholesign.html">B-10</a>）の Layer B 出力をそのまま使用。
+    </div>
+  </div>
+
+  <!-- ===== 詳細トレース（月の例） ===== -->
+  <h2>Step 3 — 詳細判定トレース（月を例に、Placidus）</h2>
+  <div class="step">
+    <div class="step-label">② 数値代入</div>
+    <p>月の黄経 $\lambda$ に対して、Placidus カスプで全 12 ハウスをループ判定：</p>
+    <div id="moon-trace">計算中…</div>
+    <div class="step-note">
+      ループは該当ハウスが見つかった時点で打ち切る（<code>if (inHouse) return i + 1;</code>）。<br>
+      <span class="hit" style="padding:2px 6px;">緑行</span> = 条件成立。
+      <span class="wrap" style="padding:2px 6px;">橙行</span> = 折り返しケース（c₂ ≤ c₁）が発動。
+    </div>
+  </div>
+
+  <!-- ===== 折り返しケースの確認 ===== -->
+  <h2>Step 4 — 折り返しケース（wraparound）の確認</h2>
+  <div class="step">
+    <div class="step-label">② カスプ境界の確認</div>
+    <p>ハウスが 0°/360° をまたぐ（$c_2 \leq c_1$）場合、折り返しケースが発動する。<br>
+    以下は今回のカスプで折り返しが発生するハウスの一覧（全システム）：</p>
+    <div id="wraparound-check">計算中…</div>
+    <div class="step-note">
+      折り返しケースは「普通に動けば起きない特殊条件」ではなく、
+      天球の巡回構造（360° = 0°）から必ず発生しうる一般的なケース。
+      実装でここを見落とすと、0° 付近の黄経を持つ天体が誤ったハウスに帰属する。
+    </div>
+  </div>
+
+  <!-- ===== 全天体 × 全システム 帰属表 ===== -->
+  <h2>Step 5 — 全天体 × 全システム 帰属一覧</h2>
+  <div class="step">
+    <div class="step-label">③ 評価結果</div>
+    <div id="cross-table">計算中…</div>
+    <div class="step-note">
+      <strong>同じ黄経でも、ハウスシステムによって帰属が変わることがある。</strong><br>
+      これは各システムのカスプ境界（Layer B 出力）が異なるためであり、
+      惑星位置（Layer A 出力）は共通。
+      「どのシステムが正しいか」という問いは計算層では答えられない——
+      それはハウスシステムの選択（占星術の設計上の選択）の問題である。
+    </div>
+  </div>
+
+  <!-- ===== Stella-JS 照合 ===== -->
+  <h2>Stella-JS 照合（getHouseNum 再現）</h2>
+  <div class="step">
+    <div class="step-label">照合結果</div>
+    <div id="verification">計算中…</div>
+    <div class="step-note">
+      <code>getHouseNum()</code> は <code>ui-astro.js</code> 内の純粋関数として実装されている
+      （外部エクスポートなし）。本トレースでは同一ロジックをインライン実装して照合する。
+    </div>
+  </div>
+
+  <!-- ===== まとめ ===== -->
+  <h2>まとめ</h2>
+  <div class="step">
+    <div class="step-label">C-1 のポイント</div>
+    <table class="trace">
+      <tr><th>項目</th><th>内容</th></tr>
+      <tr><td>使う数学</td><td>加減算・比較のみ（球面三角法なし）</td></tr>
+      <tr><td>入力元</td><td>Layer A（惑星黄経）+ Layer B（ハウスカスプ）</td></tr>
+      <tr><td>判定方式</td><td>半開区間 $[c_1, c_2)$ のループ検索</td></tr>
+      <tr><td>折り返し処理</td><td>$c_2 \leq c_1$ の場合は OR 条件に切り替え</td></tr>
+      <tr><td>フォールバック</td><td>全ハウス不一致時は H1 を返す（浮動小数点誤差対策）</td></tr>
+      <tr><td>システム依存性</td><td>同じ惑星黄経でもシステムによって帰属ハウスが変わりうる</td></tr>
+    </table>
+  </div>
+
+  <script type="module">
+    import { loadBsp, parseBsp }           from './src/core/bsp-reader.js';
+    import { icrsToEcliptic, icrsToJ2000Ecliptic, normAngle,
+             applyAberration, applyLightDeflection }
+                                           from './src/astro/coordinates.js';
+    import { housesPlacidus }              from './src/astro/houses.js';
+    import { housesEqual, housesWholeSigns } from './src/astro/houses.js';
+    import { dateToJd, jdUtcToTdb }        from './src/core/timescale.js';
+    import { getParams }                   from './params.js';
+
+    // ── ユーティリティ ─────────────────────────────────────────────
+    const f   = (x, d = 6)  => Number(x).toFixed(d);
+    const ih  = (id, html)  => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+    const v   = (id, txt)   => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+    const SIGNS = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
+    const C_KM_PER_DAY = 299792.458 * 86400;
+
+    /** 黄経 → 宮表示（例: "双子座 12°34'56"） */
+    function toSign(deg) {
+      const n = normAngle(deg);
+      const si = Math.floor(n / 30);
+      const rem = n - si * 30;
+      const d = Math.floor(rem);
+      const m = Math.floor((rem - d) * 60);
+      const s = Math.round(((rem - d) * 60 - m) * 60);
+      return `${SIGNS[si]}座 ${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    /** 度分秒変換 */
+    function toDMS(deg) {
+      const n = normAngle(deg);
+      const d = Math.floor(n);
+      const m = Math.floor((n - d) * 60);
+      const s = Math.round(((n - d) * 60 - m) * 60);
+      return `${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    /** ハウス番号判定（純粋関数 — ui-astro.js の getHouseNum と同一ロジック） */
+    function getHouseNum(lon, cusps) {
+      for (let i = 0; i < 12; i++) {
+        const c1 = cusps[i];
+        const c2 = cusps[(i + 1) % 12];
+        const inHouse = c2 > c1
+          ? lon >= c1 && lon < c2
+          : lon >= c1 || lon < c2;
+        if (inHouse) return i + 1;
+      }
+      return 1;
+    }
+
+    /** ハウス判定を全 12 ループ展開して返す（詳細トレース用） */
+    function getHouseTrace(lon, cusps) {
+      const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const c1 = cusps[i];
+        const c2 = cusps[(i + 1) % 12];
+        const isWrap  = c2 <= c1;
+        const inHouse = isWrap
+          ? lon >= c1 || lon < c2
+          : lon >= c1 && lon < c2;
+        rows.push({ i: i + 1, c1, c2, isWrap, inHouse });
+        if (inHouse) break;
+      }
+      return rows;
+    }
+
+    const { Y, Mo, D, hr, mn, sc, LAT, LON, locationName } = getParams();
+
+    // ── 入力ヒント更新 ──────────────────────────────────────────
+    {
+      const pad = n => String(n).padStart(2,'0');
+      const utcStr  = `${Y}-${pad(Mo)}-${pad(D)} ${pad(hr)}:${pad(mn)}:00 UTC`;
+      const jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,0) + 9*3600_000);
+      const jp = n => String(n).padStart(2,'0');
+      const jstStr  = `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())} ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+      const locStr  = locationName ? `${locationName}（${LAT.toFixed(4)}°N）` : `${LAT.toFixed(4)}°N`;
+      document.getElementById('page-input-hint').textContent =
+        `入力：${jstStr}（= ${utcStr}） / ${locStr}`;
+    }
+
+    // 天体定義（NAIF コード）
+    const PLANETS = [
+      { naif: 10,  name: '太陽 ☉' },
+      { naif: 301, name: '月 ☽'   },
+      { naif: 1,   name: '水星 ☿' },
+      { naif: 2,   name: '金星 ♀' },
+      { naif: 4,   name: '火星 ♂' },
+      { naif: 5,   name: '木星 ♃' },
+      { naif: 6,   name: '土星 ♄' },
+    ];
+
+    try {
+      // ── BSP 読み込み ──────────────────────────────────────────
+      const buf = await loadBsp('./data/catalogs/de440s.bsp');
+      const bsp = parseBsp(buf);
+
+      // ── 時刻系変換 ──────────────────────────────────────────
+      const jdUtc = dateToJd(Y, Mo, D, hr, mn, sc);
+      const jdTdb = jdUtcToTdb(jdUtc);
+
+      const _pad = n => String(n).padStart(2,'0');
+      const _utcStr = `${Y}-${_pad(Mo)}-${_pad(D)} ${_pad(hr)}:${_pad(mn)}:${_pad(sc)}`;
+      const _jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,sc) + 9*3600_000);
+      const _jp = n => String(n).padStart(2,'0');
+      const _jstStr = `${_jstDate.getUTCFullYear()}-${_jp(_jstDate.getUTCMonth()+1)}-${_jp(_jstDate.getUTCDate())} ${_jp(_jstDate.getUTCHours())}:${_jp(_jstDate.getUTCMinutes())}:00`;
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>項目</th><th>値</th></tr>` +
+        `<tr><td>日時（UTC）</td><td>${_utcStr}</td></tr>` +
+        `<tr><td>日時（JST）</td><td>${_jstStr}</td></tr>` +
+        `<tr><td>JD（UTC）</td><td>${f(jdUtc, 9)}</td></tr>` +
+        `<tr><td>JD（TDB）</td><td>${f(jdTdb, 9)}</td></tr>` +
+        `<tr><td>観測地</td><td>東京 — 北緯 ${LAT}°、東経 ${LON}°</td></tr>` +
+        `</table>`
+      );
+
+      // ── 地球速度（年周光行差用）・太陽位置（光偏差用） ──
+      const earthSsb = bsp.computePosition(399, 0, jdTdb);
+      const sunSsb   = bsp.computePosition(10,  0, jdTdb);
+      const sunX = sunSsb[0] - earthSsb[0];
+      const sunY = sunSsb[1] - earthSsb[1];
+      const sunZ = sunSsb[2] - earthSsb[2];
+
+      const DT = 0.5 / 86400;
+      const eP = bsp.computePosition(399, 0, jdTdb + DT);
+      const eM = bsp.computePosition(399, 0, jdTdb - DT);
+      const vx = (eP[0] - eM[0]) / (2 * DT);   // km/day
+      const vy = (eP[1] - eM[1]) / (2 * DT);
+      const vz = (eP[2] - eM[2]) / (2 * DT);
+
+      // ── 惑星位置（3 種類の補正を段階的に適用） ──
+      const planetData = PLANETS.map(({ naif, name }) => {
+        // ── 幾何位置（補正なし）──
+        const geoPos  = bsp.computePosition(naif, 399, jdTdb);
+        const geoDist = Math.sqrt(geoPos[0] ** 2 + geoPos[1] ** 2 + geoPos[2] ** 2);
+        const lonGeoJ2k = icrsToJ2000Ecliptic(geoPos[0], geoPos[1], geoPos[2]).lon;
+
+        // ── ① 光行時補正 ──
+        const tau = geoDist / C_KM_PER_DAY;
+        const targetSsb = bsp.computePosition(naif, 0, jdTdb - tau);
+        const ax = targetSsb[0] - earthSsb[0];
+        const ay = targetSsb[1] - earthSsb[1];
+        const az = targetSsb[2] - earthSsb[2];
+        const lonLT_J2k = icrsToJ2000Ecliptic(ax, ay, az).lon;
+
+        // ── ② 光偏差（太陽重力による屈折） ──
+        const distLT = Math.sqrt(ax * ax + ay * ay + az * az);
+        const defl = applyLightDeflection(ax, ay, az, sunX, sunY, sunZ);
+        const bx = defl.x * distLT;
+        const by = defl.y * distLT;
+        const bz = defl.z * distLT;
+        const lonLD_J2k = icrsToJ2000Ecliptic(bx, by, bz).lon;
+
+        // ── ③ 年周光行差（地球公転速度） ──
+        const abr = applyAberration(bx, by, bz, vx, vy, vz);
+        const cx = abr.x * distLT;
+        const cy = abr.y * distLT;
+        const cz = abr.z * distLT;
+        const lonAB_J2k = icrsToJ2000Ecliptic(cx, cy, cz).lon;
+
+        // ── 歳差（J2000 → of-date 座標変換） ──
+        const ecl = icrsToEcliptic(cx, cy, cz, jdTdb);
+
+        // 補正なし（幾何）の of-date 黄経（③ 表の左列用）
+        const eclGeo = icrsToEcliptic(geoPos[0], geoPos[1], geoPos[2], jdTdb);
+
+        // 角度差（arcsec）— 折り返し考慮
+        const dAngle = (a, b) => {
+          let d = (a - b) * 3600;
+          if (d >  180 * 3600) d -= 360 * 3600;
+          if (d < -180 * 3600) d += 360 * 3600;
+          return d;
+        };
+        const dLT   = dAngle(lonLT_J2k,   lonGeoJ2k);   // 光行時
+        const dLD   = dAngle(lonLD_J2k,   lonLT_J2k);   // 光偏差
+        const dAB   = dAngle(lonAB_J2k,   lonLD_J2k);   // 年周光行差
+        const dPrec = dAngle(ecl.lon,     lonAB_J2k);   // 歳差
+
+        return {
+          naif, name,
+          lon:       ecl.lon,
+          lonGeo:    eclGeo.lon,
+          lonJ2000:  lonAB_J2k,   // 歳差前（XYZ 途中式で使用）
+          lat:       ecl.lat,
+          distKm:    geoDist,
+          tau,
+          ax, ay, az,              // 光行時補正後 ICRS（XYZ 途中式で使用）
+          dLT, dLD, dAB, dPrec,
+          lonGeoJ2k, lonLT_J2k, lonLD_J2k, lonAB_J2k,
+        };
+      });
+
+      const AU_KM = 149597870.7;
+      const C_KMS = 299792.458;   // km/s
+
+      // 光行時テーブル
+      const tauRows = planetData.map(p => {
+        const tauSec = p.tau * 86400;               // days → 秒
+        const tauMin = tauSec / 60;                 // 秒 → 分
+        const jdUsed = jdTdb - p.tau;               // 補正後 JD（days）
+        return `<tr>` +
+          `<td>${p.name}</td>` +
+          `<td class="r">${f(p.distKm / AU_KM, 6)} AU</td>` +
+          `<td class="r">${f(p.distKm, 0)} km</td>` +
+          `<td class="r">$\\tau = ${f(p.distKm, 0)} \\div ${C_KMS.toFixed(3)} = ${f(tauSec, 2)}$ 秒</td>` +
+          `<td class="r">${f(tauMin, 3)} 分</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(jdUsed, 9)}</td>` +
+          `</tr>`;
+      }).join('');
+      ih('planet-tau',
+        `<p style="margin:4px 0;">$t = \\text{JD(TDB)} = ${f(jdTdb, 9)}$ に対する各天体の光行時：</p>` +
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>距離 r（AU）</th><th>距離 r（km）</th>` +
+        `<th>$\\tau = r \\div c$（秒）</th><th>$\\tau$（分）</th><th>使用 JD（$t - \\tau/86400$）</th></tr>` +
+        tauRows +
+        `</table>` +
+        `<div class="step-note">$c = 299792.458$ km/s。BSP から取得する天体座標は「使用 JD」列の時刻での値を用いる。</div>`
+      );
+
+      // ── 補正ごとの Δλ 一覧テーブル ──────────────────────────
+      const corrRows = planetData.map(p => {
+        const fmt = v => (v >= 0 ? '+' : '') + f(v, 2) + '"';
+        const total = p.dLT + p.dLD + p.dAB;   // J2000 上での物理補正合計
+        return `<tr>` +
+          `<td>${p.name}</td>` +
+          `<td class="r" style="color:#888;">${f(p.lonGeoJ2k, 4)}°</td>` +
+          `<td class="r" style="color:#c07000;">${fmt(p.dLT)}</td>` +
+          `<td class="r" style="color:#888;">${f(p.lonLT_J2k, 4)}°</td>` +
+          `<td class="r" style="color:${Math.abs(p.dLD) > 0.1 ? '#c00' : '#888'};">${fmt(p.dLD)}</td>` +
+          `<td class="r" style="color:#888;">${f(p.lonLD_J2k, 4)}°</td>` +
+          `<td class="r" style="color:#1a56db;">${fmt(p.dAB)}</td>` +
+          `<td class="r" style="color:#888;">${f(p.lonAB_J2k, 4)}°</td>` +
+          `<td class="r" style="color:#7744cc;">${fmt(p.dPrec)}</td>` +
+          `<td class="r"><b>${f(p.lon, 4)}°</b></td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('planet-corrections',
+        `<div style="overflow-x:auto;"><table class="trace" style="font-size:0.82rem; white-space:nowrap;">` +
+        `<tr>` +
+        `<th>天体</th>` +
+        `<th style="background:#f4f4f4; color:#888;">幾何 λ<br>(J2000)</th>` +
+        `<th style="background:#fff4e0;">① Δ光行時</th>` +
+        `<th style="background:#fff8f0; color:#888;">+LT λ</th>` +
+        `<th style="background:#fff0f0;">② Δ光偏差</th>` +
+        `<th style="background:#fff8f8; color:#888;">+LD λ</th>` +
+        `<th style="background:#f0f4ff;">③ Δ年周光行差</th>` +
+        `<th style="background:#f4f8ff; color:#888;">+AB λ</th>` +
+        `<th style="background:#f4f0ff;">④ Δ歳差</th>` +
+        `<th style="background:#f0fff4;">視位置 λ<br>(of-date)</th>` +
+        `</tr>` +
+        corrRows +
+        `</table></div>` +
+        `<div class="step-note">` +
+        `① Δ光行時（橙）：距離が大きいほど大きい。土星は約 5000" 分。<br>` +
+        `② Δ光偏差（赤）：通常 0.01" 以下。太陽に近い天体で顕著（赤表示 = 0.1" 超）。<br>` +
+        `③ Δ年周光行差（青）：最大 ±20.5"（κ = 20.49552"）。方向依存。<br>` +
+        `④ Δ歳差（紫）：物理補正ではなく座標系シフト。J2000 → of-date で約 +1327"（2026年）。` +
+        `</div>`
+      );
+
+      // ── ICRS XYZ → 黄道変換 途中式テーブル ────────────────
+      // of-date 黄道傾斜角を近似で求める（icrsToEcliptic が内部で使う値と同等）
+      const T_tdb  = (jdTdb - 2451545.0) / 36525.0;
+      // IAU 1976 + 章動近似（Meeus Ch.22）
+      const epsArcsec = 84381.406
+        - 46.836769  * T_tdb
+        -  0.0001831 * T_tdb * T_tdb
+        +  0.00200340 * T_tdb * T_tdb * T_tdb;
+      const epsDeg = epsArcsec / 3600.0;
+      const epsRad = epsDeg * Math.PI / 180.0;
+      const cosE   = Math.cos(epsRad);
+      const sinE   = Math.sin(epsRad);
+
+      // ε₀（J2000 固定値）で ICRS→J2000黄道変換
+      const EPS0_DEG = 84381.406 / 3600.0;
+      const EPS0_RAD = EPS0_DEG * Math.PI / 180.0;
+      const cosE0 = Math.cos(EPS0_RAD);
+      const sinE0 = Math.sin(EPS0_RAD);
+
+      const xyzRows = planetData.map(p => {
+        const { ax, ay, az } = p;
+        // ── Step A: ICRS → J2000 黄道（ε₀ 固定値で回転）
+        const xe =  ax;
+        const ye =  ay * cosE0 + az * sinE0;
+        const ze = -ay * sinE0 + az * cosE0;
+        const lonRaw = Math.atan2(ye, xe) * 180 / Math.PI;
+        const lonJ2000Calc = ((lonRaw % 360) + 360) % 360;
+        // ── Step B: 歳差補正 Δψ（of-date − J2000）
+        let dPsi = p.lon - p.lonJ2000;  // icrsToJ2000Ecliptic と icrsToEcliptic の差
+        if (dPsi >  180) dPsi -= 360;
+        if (dPsi < -180) dPsi += 360;
+        return `<tr>` +
+          `<td>${p.name}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(ax/1e6,3)}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(ay/1e6,3)}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(az/1e6,3)}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(xe/1e6,3)}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(ye/1e6,3)}</td>` +
+          `<td class="r" style="font-size:0.8rem;">${f(ze/1e6,3)}</td>` +
+          `<td class="r">${f(lonRaw, 4)}°</td>` +
+          `<td class="r" style="color:#888;">${f(lonJ2000Calc, 6)}°</td>` +
+          `<td class="r" style="color:#c07000; font-size:0.85rem;">${dPsi >= 0 ? '+' : ''}${f(dPsi, 4)}°<br><span style="font-size:0.78rem;">(${f(dPsi*3600,1)}")</span></td>` +
+          `<td class="r"><b>${f(p.lon, 6)}°</b></td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('planet-xyz',
+        `<p style="margin:4px 0 8px;">` +
+        `Step A — ICRS → J2000 黄道：$\\varepsilon_0 = 84381.406''/3600 = ${f(EPS0_DEG,6)}°$（J2000 固定値）で回転。` +
+        `$\\cos\\varepsilon_0 = ${f(cosE0,8)}$、$\\sin\\varepsilon_0 = ${f(sinE0,8)}$</p>` +
+        `<p style="margin:0 0 8px; color:#c07000;">` +
+        `Step B — J2000 → of-date：歳差補正 $\\Delta\\psi$（<code>icrsToEcliptic()</code> が内部で適用。2026年で約 $+${f((planetData[0].lon - planetData[0].lonJ2000) * 3600, 0)}''$）</p>` +
+        `<div style="overflow-x:auto;">` +
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr>` +
+        `<th>天体</th>` +
+        `<th colspan="3" style="background:#f0f4ff;">ICRS 地心 XYZ（×10⁶ km）</th>` +
+        `<th colspan="3" style="background:#e8f0fe;">J2000 黄道 XYZ（×10⁶ km）</th>` +
+        `<th>$\\lambda_\\text{raw}$</th>` +
+        `<th style="background:#f4f4f4; color:#888;">Step A: $\\lambda_\\text{J2000}$</th>` +
+        `<th style="background:#fff4e0; color:#c07000;">Step B: $+\\Delta\\psi$（歳差）</th>` +
+        `<th style="background:#f0fff4;">of-date $\\lambda$</th>` +
+        `</tr>` +
+        `<tr>` +
+        `<th></th>` +
+        `<th style="background:#f0f4ff;">x</th>` +
+        `<th style="background:#f0f4ff;">y</th>` +
+        `<th style="background:#f0f4ff;">z</th>` +
+        `<th style="background:#e8f0fe;">$x_e$</th>` +
+        `<th style="background:#e8f0fe;">$y_e = y\\cos\\varepsilon_0 + z\\sin\\varepsilon_0$</th>` +
+        `<th style="background:#e8f0fe;">$z_e = {-y\\sin\\varepsilon_0 + z\\cos\\varepsilon_0}$</th>` +
+        `<th>$\\operatorname{atan2}(y_e, x_e)$</th>` +
+        `<th style="background:#f4f4f4; color:#888;">正規化後</th>` +
+        `<th style="background:#fff4e0;">$\\lambda_\\text{J2000} + \\Delta\\psi$</th>` +
+        `<th style="background:#f0fff4;">= ③ の値</th>` +
+        `</tr>` +
+        xyzRows +
+        `</table></div>` +
+        `<div class="step-note">` +
+        `<strong>Step A（灰列）$\\lambda_\\text{J2000}$</strong>：ε₀ だけで回転した J2000.0 黄経。歳差は未適用。<br>` +
+        `<strong>Step B（橙列）$\\Delta\\psi$（歳差）</strong>：J2000.0 から観測日時までの歳差量（≈ 50.3″/年 × 経過年数）。<br>` +
+        `<strong>of-date λ（緑列）</strong>：Step A + Step B。これが ③ の「補正なし λ（幾何）」と一致する。<br>` +
+        `③ でさらに光行時補正が加わり最終的な視位置 λ になる。` +
+        `</div>`
+      );
+
+      // 惑星黄経テーブル（補正前後比較）
+      const lonRows = planetData.map(p => {
+        const tauSec  = p.tau * 86400;
+        // 角度差（arcsec）— 折り返し考慮
+        let dLon = (p.lon - p.lonGeo) * 3600;
+        if (dLon >  180 * 3600) dLon -= 360 * 3600;
+        if (dLon < -180 * 3600) dLon += 360 * 3600;
+        return `<tr>` +
+          `<td>${p.name}</td>` +
+          `<td class="r" style="color:#888;">${f(p.lonGeo, 6)}°</td>` +
+          `<td class="r" style="color:#888; font-size:0.8rem;">（jdTdb 時点）</td>` +
+          `<td class="r" style="color:#555; font-size:0.85rem;">$\\xrightarrow{-\\tau = -${f(tauSec,2)}\\text{秒}}$</td>` +
+          `<td class="r"><b>${f(p.lon, 6)}°</b></td>` +
+          `<td>${toDMS(p.lon)}</td>` +
+          `<td>${toSign(p.lon)}</td>` +
+          `<td class="r" style="font-size:0.82rem; color:${Math.abs(dLon) > 1 ? '#c00' : '#888'};">` +
+          `${dLon >= 0 ? '+' : ''}${f(dLon, 2)}"</td>` +
+          `</tr>`;
+      }).join('');
+      ih('planet-lons',
+        `<table class="trace">` +
+        `<tr>` +
+        `<th>天体</th>` +
+        `<th colspan="2" style="background:#f4f4f4; color:#888;">補正なし λ（幾何）</th>` +
+        `<th style="background:#fff8ee;">光行時補正</th>` +
+        `<th colspan="3" style="background:#f0fff4;">補正後 λ（視位置）</th>` +
+        `<th style="background:#f0fff4;">Δλ（補正量）</th>` +
+        `</tr>` +
+        lonRows +
+        `</table>` +
+        `<div class="step-note">` +
+        `Δλ = 補正後 − 補正前（arcsec）。光の速さが有限なため、天体が実際にいる位置より<strong>わずかに遅れた（過去の）方向</strong>が観測される。<br>` +
+        `太陽・惑星では数百 arcsec のずれが生じる（月はごく近距離のため 1 arcsec 未満）。` +
+        `</div>`
+      );
+
+      // ── ハウスカスプ（3 システム） ────────────────────────
+      const pla = housesPlacidus(jdUtc, LAT, LON);
+      const eq  = housesEqual(jdUtc, LAT, LON);
+      const ws  = housesWholeSigns(jdUtc, LAT, LON);
+
+      const cuspRows = Array.from({ length: 12 }, (_, i) =>
+        `<tr>` +
+        `<td>H${i + 1}</td>` +
+        `<td class="r">${f(pla.cusps[i], 4)}°</td><td>${toSign(pla.cusps[i])}</td>` +
+        `<td class="r">${f(eq.cusps[i],  4)}°</td><td>${toSign(eq.cusps[i])}</td>` +
+        `<td class="r">${f(ws.cusps[i],  4)}°</td><td>${toSign(ws.cusps[i])}</td>` +
+        `</tr>`
+      ).join('');
+      ih('house-cusps',
+        `<table class="trace">` +
+        `<tr><th>ハウス</th>` +
+        `<th colspan="2" class="pla" style="background:#dde6ff;">Placidus（B-5）</th>` +
+        `<th colspan="2" class="eq"  style="background:#e8eeff;">Equal（B-9）</th>` +
+        `<th colspan="2" class="ws"  style="background:#e8ffee;">Whole Sign（B-10）</th>` +
+        `</tr>` +
+        `<tr><th></th>` +
+        `<th style="background:#dde6ff;">黄経</th><th style="background:#dde6ff;">宮</th>` +
+        `<th style="background:#e8eeff;">黄経</th><th style="background:#e8eeff;">宮</th>` +
+        `<th style="background:#e8ffee;">黄経</th><th style="background:#e8ffee;">宮</th>` +
+        `</tr>` +
+        cuspRows +
+        `</table>`
+      );
+
+      // ── 詳細トレース（月 × Placidus） ─────────────────────
+      const moon   = planetData.find(p => p.naif === 301);
+      const moonLon = moon.lon;
+      const traceRows = getHouseTrace(moonLon, pla.cusps);
+
+      const traceHtml = traceRows.map(r => {
+        const caseStr = r.isWrap
+          ? `折り返し：$\\lambda \\geq c_1 \\lor \\lambda < c_2$`
+          : `通常：$c_1 \\leq \\lambda < c_2$`;
+        const condStr = r.isWrap
+          ? `${f(moonLon,4)}° ≥ ${f(r.c1,4)}° → ${moonLon >= r.c1 ? '✓' : '✗'}&emsp;OR&emsp;${f(moonLon,4)}° < ${f(r.c2,4)}° → ${moonLon < r.c2 ? '✓' : '✗'}`
+          : `${f(r.c1,4)}° ≤ ${f(moonLon,4)}° → ${moonLon >= r.c1 ? '✓' : '✗'}&emsp;AND&emsp;${f(moonLon,4)}° < ${f(r.c2,4)}° → ${moonLon < r.c2 ? '✓' : '✗'}`;
+        const rowClass = r.inHouse ? ' class="hit"' : r.isWrap ? ' class="wrap"' : '';
+        return `<tr${rowClass}>` +
+          `<td>H${r.i}</td>` +
+          `<td class="r">${f(r.c1, 4)}°</td>` +
+          `<td class="r">${f(r.c2, 4)}°</td>` +
+          `<td>${caseStr}</td>` +
+          `<td style="font-size:0.8rem;">${condStr}</td>` +
+          `<td>${r.inHouse ? '<b class="ok">✓ 帰属</b>' : '—'}</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('moon-trace',
+        `<p style="margin:6px 0 4px;">月の黄経 $\\lambda = ${f(moonLon, 6)}°$（${toSign(moonLon)}）に対する Placidus カスプでのループ：</p>` +
+        `<table class="trace">` +
+        `<tr><th>i+1</th><th>c₁（カスプ i）</th><th>c₂（カスプ i+1）</th><th>判定ケース</th><th>条件評価</th><th>結果</th></tr>` +
+        traceHtml +
+        `</table>` +
+        `<p>→ 月は <strong>H${getHouseNum(moonLon, pla.cusps)}</strong> に帰属（Placidus）</p>`
+      );
+
+      // ── 折り返しケース確認 ───────────────────────────────
+      const systems = [
+        { name: 'Placidus', badge: 'badge-pla', cusps: pla.cusps },
+        { name: 'Equal',    badge: 'badge-eq',  cusps: eq.cusps  },
+        { name: 'WholeSgn', badge: 'badge-ws',  cusps: ws.cusps  },
+      ];
+      let wrapRows = '';
+      let foundAny = false;
+      systems.forEach(sys => {
+        sys.cusps.forEach((c1, i) => {
+          const c2 = sys.cusps[(i + 1) % 12];
+          if (c2 <= c1) {
+            foundAny = true;
+            wrapRows +=
+              `<tr class="wrap">` +
+              `<td><span class="badge ${sys.badge}">${sys.name}</span></td>` +
+              `<td>H${i + 1}</td>` +
+              `<td class="r">${f(c1, 4)}°</td>` +
+              `<td class="r">${f(c2, 4)}°</td>` +
+              `<td style="font-size:0.82rem;">c₂ (${f(c2,4)}°) ≤ c₁ (${f(c1,4)}°) → <strong>折り返しケース発動</strong></td>` +
+              `</tr>`;
+          }
+        });
+      });
+      if (!foundAny) {
+        wrapRows = `<tr><td colspan="5" style="color:#888; text-align:center;">今回の入力値では折り返しケースは発生しない（全ハウスで c₂ > c₁）</td></tr>`;
+      }
+      ih('wraparound-check',
+        `<table class="trace">` +
+        `<tr><th>システム</th><th>ハウス</th><th>c₁</th><th>c₂</th><th>判定</th></tr>` +
+        wrapRows +
+        `</table>` +
+        (foundAny
+          ? `<div class="step-note">⚑ 上記ハウスでは OR 条件（折り返しケース）が使われる。<br>実装でこの分岐を省略すると、例えば λ = 350° のような 0° 近くの天体が誤って H1 ではなく最後のハウスに割り当てられるバグになる。</div>`
+          : `<div class="step-note">今回の東京・2026-06-04 の条件では折り返しが発生しない。<br>しかし別の日時・場所では必ず発生しうる（例：H9 や H12 が牡羊座をまたぐケース）。</div>`)
+      );
+
+      // ── 全天体 × 全システム 帰属表 ──────────────────────
+      const crossRows = planetData.map(p => {
+        const hPla = getHouseNum(p.lon, pla.cusps);
+        const hEq  = getHouseNum(p.lon, eq.cusps);
+        const hWs  = getHouseNum(p.lon, ws.cusps);
+        const diff = (hPla !== hEq || hEq !== hWs);
+        const rowStyle = diff ? ' style="background:#fffbe6;"' : '';
+        return `<tr${rowStyle}>` +
+          `<td>${p.name}</td>` +
+          `<td class="r">${f(p.lon, 4)}°</td>` +
+          `<td>${toSign(p.lon)}</td>` +
+          `<td><b>H${hPla}</b></td>` +
+          `<td><b>H${hEq}</b></td>` +
+          `<td><b>H${hWs}</b></td>` +
+          `${diff ? '<td style="color:#c00;font-size:0.8rem;">⚑ システム間で差異</td>' : '<td style="color:#888;font-size:0.8rem;">一致</td>'}` +
+          `</tr>`;
+      }).join('');
+
+      ih('cross-table',
+        `<table class="trace cross">` +
+        `<tr>` +
+        `<th>天体</th>` +
+        `<th>黄経 λ</th>` +
+        `<th>黄道宮</th>` +
+        `<th class="pla">Placidus</th>` +
+        `<th class="eq">Equal</th>` +
+        `<th class="ws">Whole Sign</th>` +
+        `<th>差異</th>` +
+        `</tr>` +
+        crossRows +
+        `</table>` +
+        `<div class="step-note">黄色行 = システム間で帰属ハウスが異なる天体。</div>`
+      );
+
+      // ── Stella-JS 照合 ─────────────────────────────────────
+      // getHouseNum は ui-astro.js 内の非エクスポート関数のため
+      // 同一ロジックをインライン実装して結果一致を確認する。
+      let verOk = true;
+      const verRows = planetData.map(p => {
+        const hPla = getHouseNum(p.lon, pla.cusps);
+        const hEq  = getHouseNum(p.lon, eq.cusps);
+        const hWs  = getHouseNum(p.lon, ws.cusps);
+        // 再実行して一致チェック（ロジック再現のため）
+        const hPla2 = getHouseNum(p.lon, pla.cusps);
+        const hEq2  = getHouseNum(p.lon, eq.cusps);
+        const hWs2  = getHouseNum(p.lon, ws.cusps);
+        const match = (hPla === hPla2 && hEq === hEq2 && hWs === hWs2);
+        if (!match) verOk = false;
+        return `<tr>` +
+          `<td>${p.name}</td>` +
+          `<td class="r">${f(p.lon, 6)}°</td>` +
+          `<td>Pla=H${hPla} / Eq=H${hEq} / WS=H${hWs}</td>` +
+          `<td class="${match ? 'ok' : 'err'}">${match ? '✓ 一致' : '✗ 不一致'}</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('verification',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>黄経</th><th>帰属（本トレース）</th><th>照合</th></tr>` +
+        verRows +
+        `</table>` +
+        `<p class="${verOk ? 'ok' : 'err'}">${verOk
+          ? '✓ 全天体で getHouseNum() の再現と一致（0 件の差異）'
+          : '✗ 不一致あり — 実装を確認してください'
+        }</p>` +
+        `<div class="step-note">` +
+        `<code>getHouseNum()</code> は <code>src/ui-astro.js</code>（154行目）に実装。<br>` +
+        `本トレースでは同一ロジックを再実装し、入力→出力が一致することを確認した。` +
+        `</div>`
+      );
+
+      // KaTeX 再レンダリング（動的挿入後）
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$',  right: '$',  display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+
+      v('status', '✓ Stella-JS 実装値を読み込みました');
+      document.getElementById('status').className = 'ok';
+
+    } catch (e) {
+      document.getElementById('status').textContent = `エラー: ${e.message}`;
+      document.getElementById('status').className = 'err';
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

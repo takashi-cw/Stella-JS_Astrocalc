@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — Layer A: 惑星位置計算</title>
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 0 24px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.25rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 48px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h3   { font-size: 0.95rem; margin-top: 28px; color: #444; border-left: 3px solid #bbb; padding-left: 10px; }
+    .step        { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label  { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note   { font-size: 0.8rem; color: #999; margin-top: 6px; line-height: 1.6; }
+    .val         { font-family: monospace; background: #f7f7f7; padding: 1px 6px; border-radius: 3px; color: #1a73e8; }
+    .disclaimer  { font-size: 0.8rem; background: #fffde7; border-left: 4px solid #f9a825; padding: 10px 14px; margin: 24px 0 8px; color: #555; line-height: 1.7; }
+    .inv         { font-size: 0.85rem; background: #fff3e0; border-left: 4px solid #ef6c00; padding: 10px 14px; margin: 10px 0; color: #555; line-height: 1.7; }
+    #status      { font-size: 0.8rem; color: #aaa; margin: 8px 0 16px; }
+    .ok          { color: #388e3c; font-weight: bold; }
+    .err         { color: #c62828; font-weight: bold; }
+    .nav         { font-size: 0.82rem; color: #888; margin-bottom: 16px; }
+    .nav a       { color: #1a73e8; text-decoration: none; }
+    .pipeline    { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 0.9rem; }
+    .pipeline-box { background: #e8f0fe; border: 1px solid #aac4f7; border-radius: 4px; padding: 2px 10px; }
+    .chain-arrow { color: #aaa; margin: 0 4px; }
+    table.trace  { border-collapse: collapse; font-size: 0.86rem; width: 100%; margin-top: 6px; }
+    table.trace th { background: #f5f5f5; text-align: left; padding: 4px 10px; border-bottom: 2px solid #ddd; }
+    table.trace td { padding: 3px 10px; border-bottom: 1px solid #eee; }
+    table.trace td.r { text-align: right; font-family: monospace; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace Viewer — Layer A: 惑星位置計算</h1>
+  <div class="nav">
+    <a href="index.html">← index.html（トップ）</a>
+    &nbsp;／&nbsp;
+    <a href="trace_jd_tdb.html">A-1 詳細 → 時刻系変換パイプライン</a>
+  </div>
+
+  <div class="disclaimer">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。<br>
+    これは最適化されたコード表現ではなく、数学的な導出と実装可能な中間ステップを対応させるための表示です。
+  </div>
+
+  <p id="status">BSP ファイルを読み込み中…</p>
+
+  <!-- ===== 計算パイプライン全体像 ===== -->
+  <h2>Layer A 計算パイプライン</h2>
+
+  <div class="step">
+    <div class="step-label">全体の流れ</div>
+    <div class="pipeline">
+      <span class="pipeline-box">暦日時（UTC）</span>
+      <span class="chain-arrow">→ A-1 →</span>
+      <span class="pipeline-box">JD(TDB)</span>
+      <span class="chain-arrow">→ A-2 →</span>
+      <span class="pipeline-box">ICRS XYZ（km）</span>
+      <span class="chain-arrow">→ A-3 →</span>
+      <span class="pipeline-box">黄経・黄緯（°）</span>
+    </div>
+    <div class="step-note">
+      A-1：時刻系変換（UTC → TDB）。BSP ファイルは TDB（太陽系力学時）を入力として要求する。<br>
+      A-2：BSP チェーン解決。NAIF コード + JD(TDB) → ICRS 位置ベクトル（km）。<br>
+      A-3：ICRS（赤道系）→ J2000.0 黄道座標への回転変換。黄経・黄緯を得る。
+    </div>
+  </div>
+
+  <!-- ===== A-1: 時刻系変換サマリー ===== -->
+  <h2>A-1 — 時刻系変換サマリー（UTC → TDB → T）</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    <span id="a1-input-label">読み込み中…</span>
+    <div class="step-note" id="a1-input-note">UTC：協定世界時。JST から −9時間変換済み。</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力（Stella-JS 実測値）</div>
+    <div id="a1-summary">計算中…</div>
+    <div class="step-note">
+      詳細な導出過程（Step 0〜3 全展開・中間値）は <a href="trace_jd_tdb.html">trace_jd_tdb.html</a> を参照。<br>
+      このページでは JD(TDB) を A-2 以降の入力値として使用する。
+    </div>
+  </div>
+
+  <!-- ===== A-2: BSP チェーン解決 ===== -->
+  <h2>A-2 — BSP チェーン解決（SSB 起点の合成）</h2>
+
+  <div class="step">
+    <div class="step-label">② 定義</div>
+    $$\vec{r}(\text{target} / \text{Earth}) = \vec{r}(\text{target} / \text{SSB}) - \vec{r}(\text{Earth} / \text{SSB})$$
+    <div class="step-note">
+      BSP ファイル（de440s.bsp）は各天体を「SSB（太陽系重心）相対」または「中間天体相対」のセグメントで格納している。<br>
+      天体を地球（Earth, 399）相対で得るには、セグメントチェーンを辿って SSB 起点の位置を合成し、差し引く。<br>
+      <strong>ICRS（国際天球参照座標系）</strong>：J2000.0 地球赤道を基準とした直交座標系。単位は km。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">用語定義：NAIF ID と EMB</div>
+    <div class="step-note">
+      JPL の BSP（SPK）ファイルでは、各天体を <strong>NAIF ID</strong>（整数）で識別する。主な ID は以下の通り：<br>
+      <table class="trace" style="margin-top:0.5em">
+        <tr><th>NAIF ID</th><th>天体名</th><th>略称</th></tr>
+        <tr><td>0</td><td>Solar System Barycenter（太陽系重心）</td><td>SSB</td></tr>
+        <tr><td>3</td><td>Earth-Moon Barycenter（地球-月系の重心）</td><td><strong>EMB</strong></td></tr>
+        <tr><td>10</td><td>Sun（太陽）</td><td>—</td></tr>
+        <tr><td>301</td><td>Moon（月）</td><td>—</td></tr>
+        <tr><td>399</td><td>Earth（地球の中心）</td><td>—</td></tr>
+      </table>
+      <strong>EMB（ID=3）</strong>とは地球と月の質量加重平均位置（重心）で、地球内部（地球半径の約 3/4）に位置する。<br>
+      de440s.bsp には SSB→EMB(3) と EMB(3)→Earth(399)、EMB(3)→Moon(301) のセグメントが収録されており、<br>
+      地球・月の絶対位置（SSB 相対）を得るには必ず EMB を中継する2段チェーンが必要になる。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">BSP ファイルのセグメント一覧（de440s.bsp）</div>
+    <div id="bsp-segments">読み込み中…</div>
+    <div class="step-note">
+      各セグメントは target の位置を center 相対で Chebyshev 多項式として格納している。<br>
+      SPK Type 2：位置のみ。Type 3：位置 + 速度。どちらも位置の取得に対応。
+    </div>
+  </div>
+
+  <h3>太陽（NAIF: 10）の位置（Earth 相対）</h3>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    $\text{JD(TDB)} = $ <span id="a2-sun-jdtdb" class="val">…</span>，ターゲット：太陽(10)，基準：地球(399)
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入：チェーン解決（各段の ICRS XYZ）</div>
+    <div id="a2-sun-chain">計算中…</div>
+    <div class="step-note">
+      太陽(10)：SSB→Sun の直接セグメントあり → 1段で取得。<br>
+      地球(399)：SSB→Earth の直接セグメントなし → SSB→EMB(3)→Earth(399) の2段チェーンで合成。<br>
+      最終値 = 太陽/SSB − 地球/SSB。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力：ICRS XYZ（太陽 / 地球, km）</div>
+    <span id="a2-sun-out" class="val">…</span>
+  </div>
+
+  <h3>月（NAIF: 301）の位置（Earth 相対）</h3>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    $\text{JD(TDB)} = $ <span id="a2-moon-jdtdb" class="val">…</span>，ターゲット：月(301)，基準：地球(399)
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入：チェーン解決（各段の ICRS XYZ）</div>
+    <div id="a2-moon-chain">計算中…</div>
+    <div class="step-note">
+      月(301)：直接セグメントは EMB(3)→Moon(301) のみ → SSB→EMB→Moon の2段で SSB 起点合成。<br>
+      地球(399)：SSB→EMB(3)→Earth(399) の2段チェーン（太陽計算と共通のセグメント）。<br>
+      最終値 = 月/SSB − 地球/SSB。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力：ICRS XYZ（月 / 地球, km）</div>
+    <span id="a2-moon-out" class="val">…</span>
+  </div>
+
+  <!-- ===== A-3: ICRS → 黄道座標 ===== -->
+  <h2>A-3 — ICRS XYZ → J2000.0 黄道座標変換</h2>
+
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    $$\begin{pmatrix} x_e \\ y_e \\ z_e \end{pmatrix}
+      = R_x(+\varepsilon_0)\,\begin{pmatrix} x \\ y \\ z \end{pmatrix}
+      = \begin{pmatrix} 1 & 0 & 0 \\ 0 & \cos\varepsilon_0 & \sin\varepsilon_0 \\ 0 & -\sin\varepsilon_0 & \cos\varepsilon_0 \end{pmatrix}
+        \begin{pmatrix} x \\ y \\ z \end{pmatrix}$$
+    $$\lambda = \operatorname{atan2}(y_e,\,x_e) \bmod 360°,\quad
+      \beta = \arcsin\!\left(\frac{z_e}{r}\right),\quad
+      r = \sqrt{x_e^2 + y_e^2 + z_e^2}$$
+    <div class="step-note">
+      <strong>$\varepsilon_0 = 84381.406''$ の出典</strong><br>
+      IAU 2006 歳差理論（Hilton et al. 2006）で定義された、<strong>J2000.0 時点（2000年1月1.5日 TT）の平均黄道傾斜角</strong>の定数値。<br>
+      一般式は $\varepsilon_0 = 84381.406'' - 46.836769''\,T - \cdots$（$T$ は J2000.0 からのユリウス世紀数）であり、<br>
+      $T = 0$（J2000.0 そのもの）を代入すると第1項だけが残り $84381.406''$ となる。<br>
+      $84381.406'' \div 3600''/° = 23.43927944°$。この値は Stella-JS でも固定定数として使用している。<br><br>
+      ICRS の $x$ 軸は春分点方向、$z$ 軸は J2000.0 天の北極方向。$R_x(+\varepsilon_0)$ は $x$ 軸まわりの回転行列。<br>
+      $\lambda$：黄経（0°〜360°），$\beta$：黄緯，$r$：距離（入力と同単位・km）。<br><br>
+      <strong>atan2 について</strong><br>
+      通常の $\arctan(y/x)$ は $(-90°, +90°)$ の範囲しか返せず、$x < 0$ のときに象限を誤る。<br>
+      $\operatorname{atan2}(y,\, x)$ は $x$・$y$ の符号をそれぞれ見て象限を正しく判定し、$(-180°, +180°]$ を返す。<br>
+      さらに $\bmod\,360°$ で $[0°, 360°)$ に正規化することで、黄経として扱える値が得られる。<br>
+      JavaScript では <code>Math.atan2(ye, xe)</code>（ラジアン）を度数に変換し、<code>(deg + 360) % 360</code> で正規化している。
+    </div>
+  </div>
+
+  <h3>太陽の黄経・黄緯</h3>
+
+  <div class="step">
+    <div class="step-label">③④ 代入・中間値（A-2 出力 → A-3）</div>
+    <div id="a3-sun-calc">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    <span id="a3-sun-out">…</span>
+    <div class="step-note" id="a3-sun-note"></div>
+  </div>
+
+  <h3>月の黄経・黄緯</h3>
+
+  <div class="step">
+    <div class="step-label">③④ 代入・中間値（A-2 出力 → A-3）</div>
+    <div id="a3-moon-calc">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力</div>
+    <span id="a3-moon-out">…</span>
+    <div class="step-note" id="a3-moon-note"></div>
+  </div>
+
+  <!-- ===== A-4: 月の 32 arcsec 差 ===== -->
+  <h2>A-4 — 月の 32 arcsec 差の要因追跡</h2>
+
+  <div class="step-note" style="border-left:4px solid #4caf50; padding:0.8em 1em; margin-bottom:1em; background:#f1f8f1;">
+    ✅ <strong>原因特定済み（2026-06-11）：UTC vs TDB の時刻系ズレ</strong><br>
+    <code>verify_layer_a.mjs</code> で全天体を Horizons と比較した結果、差分は天体の角速度に比例していた。<br>
+    <table class="trace" style="margin-top:0.5em">
+      <tr><th>天体</th><th>実測差</th><th>予測差（64.18秒 × 角速度）</th><th>角速度</th></tr>
+      <tr><td>太陽</td><td>2.73 arcsec</td><td>2.64 arcsec</td><td>0.0411 arcsec/s</td></tr>
+      <tr><td>月</td><td>32.15 arcsec</td><td>35.2 arcsec</td><td>0.549 arcsec/s</td></tr>
+    </table>
+    <strong>根本原因</strong>：Stella-JS は <code>dateToJd()</code> → <code>jdUtcToTdb()</code> で UTC → TDB（+64.18秒）変換するが、
+    Horizons への入力は UTC のまま。この 64秒のズレが月の速度（0.549 arcsec/s）に乗じて 〜32 arcsec に増幅される。<br>
+    太陽も同じ原因で 〜2.7 arcsec ずれており、<strong>Stella-JS の BSP チェーン解決に誤りはない</strong>。
+  </div>
+
+  <div class="step">
+    <div class="step-label">参考：チェーン各段の ICRS XYZ（展開）</div>
+    <div id="a4-chain-detail">計算中…</div>
+    <div class="step-note">
+      BSP チェーン（SSB→EMB→Moon, SSB→EMB→Earth）各段の XYZ を展開。<br>
+      Horizons との数値比較は <code>verify_layer_a.mjs</code> を Node.js で実行（ブラウザ CORS 制約のため直接不可）。
+    </div>
+  </div>
+
+  <!-- ===== A-5: 光行時補正 ===== -->
+  <h2>A-5 — 光行時補正（LT correction）のステップ</h2>
+
+  <div class="step">
+    <div class="step-label">② 定義</div>
+    $$\tau = \frac{r}{c},\quad c = 299792.458\;\text{km/s}$$
+    $$\text{JD}_\text{emit} = \text{JD(TDB)} - \frac{\tau}{86400}$$
+    <div class="step-note">
+      光行時補正：天体が現在位置ではなく、光が発せられた過去の位置を使うための補正。<br>
+      $r$：天体と地球の距離（km），$c$：光速（km/s），$\tau$：光の飛行時間（秒）。<br>
+      Stella-JS は現在「補正なし（幾何学的位置）」を採用。事前実験で太陽の差分は 0.005 arcsec（verify済み）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入（太陽）</div>
+    <div id="a5-sun-calc">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③ 代入（月）</div>
+    <div id="a5-moon-calc">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力まとめ</div>
+    <div id="a5-summary">計算中…</div>
+    <div class="step-note">
+      黄経シフト推定は角速度の概算（太陽 ≈ 1°/日、月 ≈ 13.2°/日）を使った上限値。<br>
+      光行時補正後の正確な位置は反復法が必要（補正後の距離で τ を再計算）。
+    </div>
+  </div>
+
+  <!-- ===== A-6: J2000.0 → of-date ===== -->
+  <h2>A-6 — J2000.0 黄道 → of-date 黄道変換（歳差・章動）</h2>
+
+  <div class="step">
+    <div class="step-label">② 定義・背景</div>
+    <div class="step-note">
+      A-3 で得た黄経は <strong>J2000.0 黄道フレーム</strong>（固定座標系）の値。
+      実用的な占星術・天文計算では、観測時点の黄道面（<strong>of-date</strong>）を使う。<br>
+      両者の差は主に <strong>歳差</strong>（地球の自転軸が約 26,000 年周期でコマのように回る現象）と
+      <strong>章動</strong>（約 18.6 年周期の小さな揺らぎ）による。<br>
+      2026年頃では J2000.0 から約 26 年 → 歳差量 ψ_A ≈ 5038″ × 0.26T ≈ 1310″ ≈ <strong>0.364°</strong>。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 公式①（スカラー近似）</div>
+    $$\psi_A = 5038.481507''\,T - 1.0790069''\,T^2 - 0.00114045''\,T^3 \quad \text{[arcsec]}$$
+    $$\lambda_\text{of-date} \approx \lambda_\text{J2000} + \frac{\psi_A}{3600°}$$
+    <div class="step-note">
+      IAU 2006 一般歳差（Capitaine et al. 2003）の黄経成分 ψ_A を黄経にスカラー加算する簡易近似。<br>
+      黄緯補正・章動を省略するため <strong>精度 ±0.01°（≈ 36 arcsec）</strong>。<br>
+      Stella-JS の <code>precessLongitude(lonJ2000, jd)</code> が対応。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 公式②（完全 3D 変換）</div>
+    $$P = R_3(\chi_A)\cdot R_1(-\omega_A)\cdot R_3(-\psi_A)\cdot R_1(\varepsilon_0)$$
+    $$\vec{r}_\text{平均赤道} = P\,\vec{r}_\text{ICRS},\quad \vec{r}_\text{真黄道} = R_1(+\varepsilon_\text{true})\cdot N\cdot\vec{r}_\text{平均赤道}$$
+    <div class="step-note">
+      IAU 2006 Capitaine 3角度歳差（ψ_A・ω_A・χ_A）で構成した歳差行列 P を ICRS XYZ に直接適用し、
+      さらに IAU 2000B 全 77 項の章動（ΔΨ・Δε）を加えた <strong>完全 3D 変換</strong>。<br>
+      精度 <strong>&lt; 0.002 arcsec</strong>（JPL Horizons との比較で確認済み）。<br>
+      Stella-JS の <code>icrsToEcliptic(x, y, z, jd)</code> が対応。J2000.0 を経由せず ICRS XYZ から直接変換する。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③④ 代入・比較</div>
+    <div id="a6-compare">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">⑤ 出力まとめ</div>
+    <div id="a6-summary">計算中…</div>
+    <div class="step-note">
+      スカラー近似と完全 3D の差が章動成分（ΔΨ sin ε）に相当する。<br>
+      章動は黄経に最大 ±17.2 arcsec（大章動項）の振れを生じる。
+    </div>
+  </div>
+
+  <script type="module">
+    import { loadBsp, parseBsp }                   from './src/core/bsp-reader.js';
+    import { icrsToJ2000Ecliptic, icrsToEcliptic,
+             precessLongitude }                    from './src/astro/coordinates.js';
+    import { dateToJd, jdUtcToTdb, jdUtcToTt,
+             deltaTFromJd }                        from './src/core/timescale.js';
+    import { J2000_JD, JULIAN_CENTURY }            from './src/core/constants.js';
+    import { getParams }                           from './params.js';
+
+    // ── ユーティリティ ────────────────────────────────────────
+    const f   = (x, d = 6)  => Number(x).toFixed(d);
+    const v   = (id, txt)   => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const ih  = (id, html)  => { const el = document.getElementById(id); if (el) el.innerHTML  = html; };
+    const td  = (s, cls='') => `<td ${cls ? 'class="' + cls + '"' : ''}>${s}</td>`;
+    const tdr = (s)         => td(s, 'r');  // 右寄せ数値
+
+    const AU_KM   = 149597870.7;
+    const C_KMS   = 299792.458;
+
+    // NAIF コード → 名称
+    const NAIF_NAME = {
+      0: 'SSB', 1: '水星BC', 2: '金星BC', 3: 'EMB',
+      4: '火星BC', 5: '木星BC', 6: '土星BC', 7: '天王星BC',
+      8: '海王星BC', 9: '冥王星BC', 10: '太陽',
+      301: '月', 399: '地球',
+    };
+    const nn = n => (NAIF_NAME[n] ?? `NAIF:${n}`) + `(${n})`;
+
+    // 入力日時（UTC）— index.html で設定した値を優先
+    const _p = getParams();
+    const { Y, Mo, D, hr, mn, sc } = _p;
+
+    // ── 入力値ラベルを動的に表示 ──────────────────────────────
+    {
+      const pad = n => String(n).padStart(2, '0');
+      const utcStr = `${Y}年${Mo}月${D}日 ${pad(hr)}:${pad(mn)}:00 UTC`;
+      // JST: UTC+9
+      const jstDate = new Date(Date.UTC(Y, Mo - 1, D, hr, mn, 0) + 9 * 3600_000);
+      const jp = n => String(n).padStart(2, '0');
+      const jstStr = `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())} ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+      document.getElementById('a1-input-label').innerHTML =
+        `${utcStr}（= ${jstStr}）`;
+      document.getElementById('a1-input-note').innerHTML =
+        `UTC：協定世界時。JST から −9時間変換済み（${jstStr} → ${utcStr}）。`;
+    }
+
+    try {
+      // ── BSP 読み込み ──────────────────────────────────────────
+      const buf = await loadBsp('./data/catalogs/de440s.bsp');
+      const bsp = parseBsp(buf);
+
+      // ── A-1: 時刻系変換 ──────────────────────────────────────
+      const jdUtc = dateToJd(Y, Mo, D, hr, mn, sc);
+      const jdTt  = jdUtcToTt(jdUtc);
+      const jdTdb = jdUtcToTdb(jdUtc);
+      const dt    = deltaTFromJd(jdUtc);
+      const delta = (jdTdb - jdTt) * 86400;   // TDB - TT （秒）
+      const T     = (jdTdb - J2000_JD) / JULIAN_CENTURY;
+
+      ih('a1-summary',
+        `<table class="trace">` +
+        `<tr><th>時刻系</th><th>JD 値</th><th>補正量</th></tr>` +
+        `<tr>${td('UTC')}${tdr(f(jdUtc, 9))}${td('—')}</tr>` +
+        `<tr>${td('TT')} ${tdr(f(jdTt,  9))}${td('+' + f(dt, 4) + ' 秒（ΔT = TT − UTC）')}</tr>` +
+        `<tr>${td('<b>TDB</b>')}${tdr('<b>' + f(jdTdb, 9) + '</b>')}${td('+' + f(dt + delta, 4) + ' 秒（ΔT + δ）')}</tr>` +
+        `<tr style="background:#e8f0fe;">${td('<b>T</b>')}${tdr('<b>' + f(T, 11) + '</b>')}${td('ユリウス世紀数（BSP への入力値）')}</tr>` +
+        `</table>`
+      );
+
+      // ── A-2: セグメント一覧 ───────────────────────────────────
+      const segRows = bsp.segments.map(s =>
+        `<tr>${td(nn(s.center))}${td('→')}${td(nn(s.target))}${td('Type ' + s.type)}</tr>`
+      ).join('');
+      ih('bsp-segments',
+        `<table class="trace">` +
+        `<tr><th>Center</th><th></th><th>Target</th><th>SPK タイプ</th></tr>` +
+        segRows +
+        `</table>`
+      );
+
+      // ── A-2: 位置計算（共通セグメント） ──────────────────────
+      const jdStr = f(jdTdb, 9);
+      v('a2-sun-jdtdb',  jdStr);
+      v('a2-moon-jdtdb', jdStr);
+
+      // 共通セグメント
+      const sunSsb   = bsp.getPosition(10,  0, jdTdb);  // SSB → 太陽(10)
+      const embSsb   = bsp.getPosition(3,   0, jdTdb);  // SSB → EMB(3)
+      const earthEmb = bsp.getPosition(399, 3, jdTdb);  // EMB(3) → 地球(399)
+      const moonEmb  = bsp.getPosition(301, 3, jdTdb);  // EMB(3) → 月(301)
+
+      // 地球/SSB = EMB/SSB + 地球/EMB
+      const earthSsb = [
+        embSsb[0] + earthEmb[0],
+        embSsb[1] + earthEmb[1],
+        embSsb[2] + earthEmb[2],
+      ];
+      // 月/SSB = EMB/SSB + 月/EMB
+      const moonSsb = [
+        embSsb[0] + moonEmb[0],
+        embSsb[1] + moonEmb[1],
+        embSsb[2] + moonEmb[2],
+      ];
+      // 太陽/地球
+      const sunEarth = [
+        sunSsb[0]  - earthSsb[0],
+        sunSsb[1]  - earthSsb[1],
+        sunSsb[2]  - earthSsb[2],
+      ];
+      // 月/地球
+      const moonEarth = [
+        moonSsb[0] - earthSsb[0],
+        moonSsb[1] - earthSsb[1],
+        moonSsb[2] - earthSsb[2],
+      ];
+
+      // 太陽チェーン表示
+      const chainTable = (rows) =>
+        `<table class="trace">` +
+        `<tr><th>段</th><th>セグメント</th><th>X (km)</th><th>Y (km)</th><th>Z (km)</th></tr>` +
+        rows +
+        `</table>`;
+
+      ih('a2-sun-chain', chainTable(
+        `<tr>${td('1')}${td('SSB(0) → 太陽(10)（直接）')}${tdr(f(sunSsb[0],3))}${tdr(f(sunSsb[1],3))}${tdr(f(sunSsb[2],3))}</tr>` +
+        `<tr>${td('2a')}${td('SSB(0) → EMB(3)')}${tdr(f(embSsb[0],3))}${tdr(f(embSsb[1],3))}${tdr(f(embSsb[2],3))}</tr>` +
+        `<tr>${td('2b')}${td('EMB(3) → 地球(399)')}${tdr(f(earthEmb[0],3))}${tdr(f(earthEmb[1],3))}${tdr(f(earthEmb[2],3))}</tr>` +
+        `<tr style="background:#f0f4ff;">${td('合成')}${td('地球/SSB = 2a + 2b')}${tdr(f(earthSsb[0],3))}${tdr(f(earthSsb[1],3))}${tdr(f(earthSsb[2],3))}</tr>` +
+        `<tr style="background:#e8f0fe;">${td('<b>差分</b>')}${td('<b>太陽/地球 = 1 − 合成</b>')}${tdr('<b>'+f(sunEarth[0],3)+'</b>')}${tdr('<b>'+f(sunEarth[1],3)+'</b>')}${tdr('<b>'+f(sunEarth[2],3)+'</b>')}</tr>`
+      ));
+      v('a2-sun-out', `[${f(sunEarth[0],3)}, ${f(sunEarth[1],3)}, ${f(sunEarth[2],3)}] km`);
+
+      // 月チェーン表示
+      ih('a2-moon-chain', chainTable(
+        `<tr>${td('1')}${td('SSB(0) → EMB(3)')}${tdr(f(embSsb[0],3))}${tdr(f(embSsb[1],3))}${tdr(f(embSsb[2],3))}</tr>` +
+        `<tr>${td('2')}${td('EMB(3) → 月(301)')}${tdr(f(moonEmb[0],3))}${tdr(f(moonEmb[1],3))}${tdr(f(moonEmb[2],3))}</tr>` +
+        `<tr style="background:#f0f4ff;">${td('合成A')}${td('月/SSB = 1 + 2')}${tdr(f(moonSsb[0],3))}${tdr(f(moonSsb[1],3))}${tdr(f(moonSsb[2],3))}</tr>` +
+        `<tr>${td('3a')}${td('SSB(0) → EMB(3)（1 と共通）')}${tdr(f(embSsb[0],3))}${tdr(f(embSsb[1],3))}${tdr(f(embSsb[2],3))}</tr>` +
+        `<tr>${td('3b')}${td('EMB(3) → 地球(399)')}${tdr(f(earthEmb[0],3))}${tdr(f(earthEmb[1],3))}${tdr(f(earthEmb[2],3))}</tr>` +
+        `<tr style="background:#f0f4ff;">${td('合成B')}${td('地球/SSB = 3a + 3b')}${tdr(f(earthSsb[0],3))}${tdr(f(earthSsb[1],3))}${tdr(f(earthSsb[2],3))}</tr>` +
+        `<tr style="background:#e8f0fe;">${td('<b>差分</b>')}${td('<b>月/地球 = 合成A − 合成B</b>')}${tdr('<b>'+f(moonEarth[0],3)+'</b>')}${tdr('<b>'+f(moonEarth[1],3)+'</b>')}${tdr('<b>'+f(moonEarth[2],3)+'</b>')}</tr>`
+      ));
+      v('a2-moon-out', `[${f(moonEarth[0],3)}, ${f(moonEarth[1],3)}, ${f(moonEarth[2],3)}] km`);
+
+      // ── A-3: ICRS → 黄道座標 ─────────────────────────────────
+      const EPS0_DEG = 84381.406 / 3600.0;
+      const EPS0_RAD = EPS0_DEG * Math.PI / 180;
+      const cosE = Math.cos(EPS0_RAD);
+      const sinE = Math.sin(EPS0_RAD);
+
+      function toEclipticSteps(xyz) {
+        const [x, y, z] = xyz;
+        const xe =  x;
+        const ye =  y * cosE + z * sinE;
+        const ze = -y * sinE + z * cosE;
+        const r   = Math.sqrt(xe * xe + ye * ye + ze * ze);
+        const lon = ((Math.atan2(ye, xe) * 180 / Math.PI) + 360) % 360;
+        const lat =  Math.asin(Math.max(-1, Math.min(1, ze / r))) * 180 / Math.PI;
+        return { x, y, z, xe, ye, ze, r, lon, lat };
+      }
+
+      // ε₀ の共通説明
+      const epsRow =
+        `$\\varepsilon_0 = 84381.406'' / 3600 = ${f(EPS0_DEG, 8)}°` +
+        `= ${f(EPS0_RAD, 10)}\\,\\text{rad}$<br>` +
+        `$\\cos\\varepsilon_0 = \\cos(${f(EPS0_DEG, 8)}°) = ${f(cosE, 8)},\\quad` +
+        `\\sin\\varepsilon_0 = \\sin(${f(EPS0_DEG, 8)}°) = ${f(sinE, 8)}$<br>`;
+
+      const ecl3Table = (s) => {
+        const lonRaw = Math.atan2(s.ye, s.xe) * 180 / Math.PI;
+        return (
+        `<table class="trace">` +
+        `<tr><th>成分</th><th>計算式</th><th>値</th></tr>` +
+        `<tr>${td('ICRS x')}${td('← A-2 出力')}${tdr(f(s.x, 3) + ' km')}</tr>` +
+        `<tr>${td('ICRS y')}${td('← A-2 出力')}${tdr(f(s.y, 3) + ' km')}</tr>` +
+        `<tr>${td('ICRS z')}${td('← A-2 出力')}${tdr(f(s.z, 3) + ' km')}</tr>` +
+        `<tr style="border-top:2px solid #ddd;">${td('x_e')}${td('= x')}${tdr(f(s.xe, 3) + ' km')}</tr>` +
+        `<tr>${td('y_e')}${td('= y·cos ε₀ + z·sin ε₀')}${tdr(f(s.ye, 3) + ' km')}</tr>` +
+        `<tr>${td('z_e')}${td('= −y·sin ε₀ + z·cos ε₀')}${tdr(f(s.ze, 3) + ' km')}</tr>` +
+        `<tr>${td('r')}${td('= √(x_e² + y_e² + z_e²)')}${tdr(f(s.r, 3) + ' km')}</tr>` +
+        `<tr style="border-top:2px solid #ddd;">${td('λ（生）')}` +
+          `${td('= atan2(y_e, x_e) × 180/π = atan2(' + f(s.ye,3) + ', ' + f(s.xe,3) + ')')}` +
+          `${tdr(f(lonRaw, 6) + '°')}</tr>` +
+        `<tr>${td('λ')}` +
+          `${td('= (' + f(lonRaw,6) + '° + 360°) mod 360° → 0°〜360° に正規化')}` +
+          `${tdr('<b>' + f(s.lon, 6) + '°</b>')}</tr>` +
+        `<tr>${td('z_e / r')}` +
+          `${td('= ' + f(s.ze,3) + ' / ' + f(s.r,3))}` +
+          `${tdr(f(s.ze / s.r, 8))}</tr>` +
+        `<tr>${td('β')}` +
+          `${td('= arcsin(z_e / r) = arcsin(' + f(s.ze/s.r, 8) + ')')}` +
+          `${tdr('<b>' + f(s.lat, 6) + '°</b>')}</tr>` +
+        `</table>`
+        );
+      };
+
+      // 太陽
+      const sunS = toEclipticSteps(sunEarth);
+      const sunRef = icrsToJ2000Ecliptic(...sunEarth);  // Stella-JS 実装値で照合
+      ih('a3-sun-calc', epsRow + ecl3Table(sunS));
+      ih('a3-sun-out',
+        `黄経 $\\lambda = ${f(sunS.lon, 6)}°$，黄緯 $\\beta = ${f(sunS.lat, 6)}°$，距離 $r = ${f(sunS.r / AU_KM, 8)}\\,\\text{AU}$`
+      );
+      ih('a3-sun-note',
+        `Stella-JS <code>icrsToJ2000Ecliptic()</code> 照合：λ = ${f(sunRef.lon, 6)}°（差 = ${f(Math.abs(sunS.lon - sunRef.lon) * 3600, 6)} arcsec）。<br>` +
+        `⚠️ J2000.0 黄経（歳差補正なし）。Horizons との差分：〜2.7 arcsec（verify_sun_bsp_js.mjs で確認済み）。`
+      );
+
+      // 月
+      const moonS = toEclipticSteps(moonEarth);
+      const moonRef = icrsToJ2000Ecliptic(...moonEarth);
+      ih('a3-moon-calc', `（ε₀ は太陽と共通。月の ICRS XYZ に適用）<br>` + ecl3Table(moonS));
+      ih('a3-moon-out',
+        `黄経 $\\lambda = ${f(moonS.lon, 6)}°$，黄緯 $\\beta = ${f(moonS.lat, 6)}°$，距離 $r = ${f(moonS.r, 0)}\\,\\text{km}$`
+      );
+      ih('a3-moon-note',
+        `Stella-JS <code>icrsToJ2000Ecliptic()</code> 照合：λ = ${f(moonRef.lon, 6)}°（差 = ${f(Math.abs(moonS.lon - moonRef.lon) * 3600, 6)} arcsec）。<br>` +
+        `⚠️ J2000.0 黄経（歳差補正なし）。Horizons(301) との差分：〜32 arcsec。` +
+        `原因：Stella-JS は UTC→TDB（+64秒）変換済み、Horizons 入力は UTC のまま → 64秒 × 0.549 arcsec/s ≈ 35 arcsec（A-4 参照）。`
+      );
+
+      // ── A-4: 月のチェーン各段 XYZ（詳細） ───────────────────
+      const a4rows = [
+        ['EMB/SSB',       'SSB(0)→EMB(3)',         embSsb],
+        ['月/EMB',        'EMB(3)→月(301)',         moonEmb],
+        ['月/SSB（合成）', 'EMB/SSB + 月/EMB',      moonSsb],
+        ['地球/EMB',      'EMB(3)→地球(399)',       earthEmb],
+        ['地球/SSB（合成）','EMB/SSB + 地球/EMB',   earthSsb],
+        ['月/地球（最終）', '月/SSB − 地球/SSB',    moonEarth],
+      ].map(([label, seg, xyz]) => {
+        const r = Math.sqrt(xyz[0] ** 2 + xyz[1] ** 2 + xyz[2] ** 2);
+        const style = label.includes('最終') ? ' style="background:#e8f0fe;"' : '';
+        return `<tr${style}>${td('<b>' + label + '</b>')}${td(seg)}${tdr(f(xyz[0],3))}${tdr(f(xyz[1],3))}${tdr(f(xyz[2],3))}${tdr(f(r,3))}</tr>`;
+      }).join('');
+
+      ih('a4-chain-detail',
+        `<table class="trace">` +
+        `<tr><th>段</th><th>セグメント</th><th>X (km)</th><th>Y (km)</th><th>Z (km)</th><th>距離 (km)</th></tr>` +
+        a4rows +
+        `</table>`
+      );
+
+      // ── A-5: 光行時補正 ───────────────────────────────────────
+      const sunDistKm  = sunS.r;
+      const moonDistKm = moonS.r;
+      const tauSun     = sunDistKm  / C_KMS;   // 秒
+      const tauMoon    = moonDistKm / C_KMS;   // 秒
+      // 黄経角速度の概算（arcsec/秒）
+      const vSun  = 1.0  * 3600 / 86400;   // ≈ 0.0417 arcsec/s
+      const vMoon = 13.2 * 3600 / 86400;   // ≈ 0.55 arcsec/s
+
+      ih('a5-sun-calc',
+        `距離 $r_\\odot = ${f(sunDistKm / AU_KM, 6)}\\,\\text{AU} = ${f(sunDistKm, 0)}\\,\\text{km}$<br>` +
+        `光行時 $\\tau = r / c = ${f(sunDistKm, 0)} / ${C_KMS}$ = <b>${f(tauSun, 3)}</b> 秒` +
+        `（$\\approx ${f(tauSun / 60, 2)}$ 分）<br>` +
+        `黄経シフト推定：$${f(tauSun, 3)} \\times ${f(vSun, 4)}\\,\\text{arcsec/s} \\approx$ <b>${f(tauSun * vSun, 3)} arcsec</b>`
+      );
+      ih('a5-moon-calc',
+        `距離 $r_\\text{月} = ${f(moonDistKm, 0)}\\,\\text{km}$<br>` +
+        `光行時 $\\tau = r / c = ${f(moonDistKm, 0)} / ${C_KMS}$ = <b>${f(tauMoon, 4)}</b> 秒<br>` +
+        `黄経シフト推定：$${f(tauMoon, 4)} \\times ${f(vMoon, 4)}\\,\\text{arcsec/s} \\approx$ <b>${f(tauMoon * vMoon, 3)} arcsec</b>`
+      );
+      ih('a5-summary',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>距離</th><th>光行時 τ（秒）</th><th>黄経シフト推定</th><th>verify 実験差分</th></tr>` +
+        `<tr>${td('太陽')}${td(f(sunDistKm / AU_KM, 4) + ' AU')}${tdr(f(tauSun, 2))}` +
+        `${td('〜' + f(tauSun * vSun, 2) + ' arcsec')}${td('0.005 arcsec（verify_sun_bsp_js.mjs）')}</tr>` +
+        `<tr>${td('月')}  ${td(f(moonDistKm, 0) + ' km')}${tdr(f(tauMoon, 4))}` +
+        `${td('〜' + f(tauMoon * vMoon, 2) + ' arcsec')}${td('〜32 arcsec（UTC vs TDB +64秒差が原因。A-4 参照）')}</tr>` +
+        `</table>`
+      );
+
+      // ── A-6: J2000.0 → of-date 変換 ─────────────────────────────────
+      const T_tdb = (jdTdb - J2000_JD) / JULIAN_CENTURY;
+      const T2 = T_tdb * T_tdb;
+      const T3 = T2 * T_tdb;
+
+      // ① スカラー近似（precessLongitude）
+      const psiA_arcsec = 5038.481507 * T_tdb - 1.0790069 * T2 - 0.00114045 * T3;
+      const psiA_deg    = psiA_arcsec / 3600.0;
+      const sunLonScalar  = precessLongitude(sunS.lon,  jdTdb);
+      const moonLonScalar = precessLongitude(moonS.lon, jdTdb);
+
+      // ② 完全 3D 変換（icrsToEcliptic）
+      const sunFull  = icrsToEcliptic(...sunEarth,  jdTdb);
+      const moonFull = icrsToEcliptic(...moonEarth, jdTdb);
+
+      ih('a6-compare',
+        `<table class="trace">` +
+        `<tr><th>変数</th><th>計算式</th><th>値</th></tr>` +
+        `<tr>${td('T')}${td('= (JD(TDB) − 2451545.0) / 36525')}${tdr(f(T_tdb, 9))}</tr>` +
+        `<tr style="border-top:2px solid #ddd;">` +
+          `${td('ψ_A')}` +
+          `${td('= 5038.481507″T − 1.0790069″T² − 0.00114045″T³')}` +
+          `${tdr(f(psiA_arcsec, 4) + '″ = ' + f(psiA_deg, 8) + '°')}</tr>` +
+        `<tr style="border-top:2px solid #ddd; background:#f0f4ff;">` +
+          `${td('<b>① スカラー近似（太陽）</b>')}` +
+          `${td('λ_J2000 + ψ_A = ' + f(sunS.lon,6) + '° + ' + f(psiA_deg,6) + '°')}` +
+          `${tdr('<b>' + f(sunLonScalar, 6) + '°</b>')}</tr>` +
+        `<tr style="background:#f0f4ff;">` +
+          `${td('<b>① スカラー近似（月）</b>')}` +
+          `${td('λ_J2000 + ψ_A = ' + f(moonS.lon,6) + '° + ' + f(psiA_deg,6) + '°')}` +
+          `${tdr('<b>' + f(moonLonScalar, 6) + '°</b>')}</tr>` +
+        `<tr style="border-top:2px solid #ddd; background:#f1f8f1;">` +
+          `${td('<b>② 完全 3D（太陽）</b>')}` +
+          `${td('icrsToEcliptic(x,y,z, jd) — 歳差行列 + 章動 77項')}` +
+          `${tdr('<b>' + f(sunFull.lon, 6) + '°</b>')}</tr>` +
+        `<tr style="background:#f1f8f1;">` +
+          `${td('<b>② 完全 3D（月）</b>')}` +
+          `${td('icrsToEcliptic(x,y,z, jd) — 歳差行列 + 章動 77項')}` +
+          `${tdr('<b>' + f(moonFull.lon, 6) + '°</b>')}</tr>` +
+        `</table>`
+      );
+
+      const diffSun  = Math.abs(sunLonScalar  - sunFull.lon)  * 3600;
+      const diffMoon = Math.abs(moonLonScalar - moonFull.lon) * 3600;
+      ih('a6-summary',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>J2000.0 黄経</th><th>① スカラー近似</th><th>② 完全 3D（章動込み）</th><th>差（arcsec）</th></tr>` +
+        `<tr>${td('太陽')}${tdr(f(sunS.lon,6)+'°')}${tdr(f(sunLonScalar,6)+'°')}${tdr(f(sunFull.lon,6)+'°')}${tdr(f(diffSun,2))}</tr>` +
+        `<tr>${td('月')}${tdr(f(moonS.lon,6)+'°')}${tdr(f(moonLonScalar,6)+'°')}${tdr(f(moonFull.lon,6)+'°')}${tdr(f(diffMoon,2))}</tr>` +
+        `</table>` +
+        `<br>① と ② の差 ≈ 章動成分（ΔΨ sin ε）+ 黄緯補正項。大章動項 ΔΨ は最大 ±17.2 arcsec。`
+      );
+
+      // 動的挿入コンテンツに KaTeX を適用
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$',  right: '$',  display: false },
+          ],
+          throwOnError: false,
+        });
+      }
+
+      v('status', '✓ Stella-JS 実装値を読み込みました');
+      document.getElementById('status').className = 'ok';
+
+    } catch (e) {
+      document.getElementById('status').textContent = `エラー: ${e.message}`;
+      document.getElementById('status').className   = 'err';
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

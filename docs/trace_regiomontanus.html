@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — Regiomontanus ハウス計算</title>
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 920px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    .warn { color: #a06000; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.compare th { background: #e8f0ff; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .dms  { font-family: monospace; font-weight: bold; }
+    .vec  { font-family: monospace; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — Regiomontanus ハウス計算（B-8）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_angles.html">B-1〜4: RAMC → ε → MC → ASC</a> ·
+    <a href="trace_campanus.html">B-7: Campanus</a> ·
+    <a href="trace_equal_wholesign.html">B-9/10: Equal House / Whole Sign →</a>
+  </div>
+  <p style="color:#888; font-size:0.85rem;">
+    Layer B-8 — Regiomontanus ハウスシステムの完全トレース<br>
+    <span id="page-input-hint">入力例：読み込み中…</span>
+  </p>
+  <p style="font-size:0.82rem; color:#a05000; background:#fff8ee; border:1px solid #f0c060; padding:8px 14px; border-radius:4px;">
+    ⚑ このページは<strong>占星術の設計上の選択</strong>（ハウス分割）を扱います。
+    前段の <a href="trace_angles.html#layer-boundary">trace_angles.html</a> までが天文計算であり、
+    Regiomontanus 法で分割するという選択には天文的な必然性はありません。
+  </p>
+  <p style="font-size:0.82rem; color:#555; background:#f9f9f9; border:1px solid #ddd; padding:8px 14px; border-radius:4px;">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。
+  </p>
+  <div id="status">Stella-JS を読み込み中…</div>
+
+  <!-- ===== Campanus との対比 ===== -->
+  <h2>Campanus との比較（設計選択の違い）</h2>
+  <div class="step">
+    <div class="step-label">② 定義の対比</div>
+    <table class="trace compare">
+      <tr><th>項目</th><th>Campanus（B-7）</th><th>Regiomontanus（B-8）</th></tr>
+      <tr><td>等分する大円</td><td>主垂直圏（東点 → 天頂）</td><td><strong>天の赤道</strong>（赤緯 0° の大円）</td></tr>
+      <tr><td>起点</td><td>東点（方位角 90°）</td><td><strong>RAMC</strong>（子午線と赤道の交点）</td></tr>
+      <tr><td>分割点ベクトル $\hat{P}$</td><td>$\cos(pv)\hat{e}_E + \sin(pv)\hat{e}_Z$（z ≠ 0）</td><td><strong>$(\cos\theta,\;\sin\theta,\;0)$</strong>（赤道面上・z = 0）</td></tr>
+      <tr><td>下半球の導出</td><td>外積の向きで自動処理</td><td><strong>明示的に $+180°$</strong></td></tr>
+      <tr><td>投影手順</td><td colspan="2" style="text-align:center;">共通 — 地平線北点大円への投影（ベクトル外積法）</td></tr>
+    </table>
+    <div class="step-note">
+      どちらも「ある大円を 30° 等分し、地平線北/南点を通る大円で黄道に投影する」という同じ手順を使う。<br>
+      <strong>唯一の設計上の違い：等分する大円が主垂直圏か赤道か。</strong><br>
+      出典：Holden, J.H. "The Elements of House Division"（各システムの幾何学的定義）；
+      Meeus "Astronomical Algorithms" 2nd ed. Ch.24
+    </div>
+  </div>
+
+  <!-- ===== 定義 ===== -->
+  <h2>Regiomontanus ハウスシステムの定義</h2>
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    <p>
+      <strong>天の赤道（Celestial Equator）</strong>を RAMC を起点に 30° ずつ等分し、
+      各分割点を<strong>地平線の北点・南点を通る大円</strong>で黄道に投影する。
+    </p>
+    <p>
+      <strong>$n$ の定義：</strong>RAMC（子午線と赤道の交点 = MC の赤経）を起点に、
+      赤道を東方向へ 30° 刻みで数えた通し番号。
+    </p>
+    <table class="trace" style="font-size:0.82rem;margin:6px 0 12px;">
+      <tr><th>n</th><th>θ = RAMC + n×30°</th><th>対応するハウス</th><th>導出方法</th></tr>
+      <tr><td>0</td><td>RAMC + 0°</td><td>H10（MC）</td><td>軸点 — 子午線×黄道交点（球面三角法）</td></tr>
+      <tr><td>1</td><td>RAMC + 30°</td><td>H11</td><td>赤道等分 → 黄道投影</td></tr>
+      <tr><td>2</td><td>RAMC + 60°</td><td>H12</td><td>赤道等分 → 黄道投影</td></tr>
+      <tr><td style="color:#c00;font-weight:bold;">3</td><td style="color:#c00;">RAMC + 90°</td><td style="color:#c00;">（H1 には使わない）</td><td style="color:#c00;">RAMC+90° を投影しても ASC とは一致しない。<br>H1 = ASC は地平線×黄道交点として別途計算（球面三角法）</td></tr>
+      <tr><td>4</td><td>RAMC + 120°</td><td>H2</td><td>赤道等分 → 黄道投影</td></tr>
+      <tr><td>5</td><td>RAMC + 150°</td><td>H3</td><td>赤道等分 → 黄道投影</td></tr>
+      <tr><td>6</td><td>RAMC + 180°</td><td>H4（IC）</td><td>軸点 — IC = MC + 180°</td></tr>
+    </table>
+    <div class="step-note" style="margin-bottom:12px;">
+      <strong>n=3 が使われない理由：</strong>赤道を純粋に等分すると n=3 は「RAMC + 90°」の赤道点であり、
+      これを地平線北点大円で投影した黄経は ASC とは一般に一致しない（緯度・ε によって差が生じる）。
+      Regiomontanus は「H1 = ASC」という占星術の取り決めを優先し、n=3 の投影値を捨てて
+      球面三角法で定義された ASC を H1 に採用する。
+      <br>これは「等分」の原則を部分的に破る設計選択であり、天文的な必然性はない。
+    </div>
+    <p>赤道上の分割点（n=1,2,4,5 のみ使用）：</p>
+    $$\theta_n = \text{RAMC} + n \times 30°, \qquad \hat{P}_n = (\cos\theta_n,\;\sin\theta_n,\;0)$$
+    <p>地平線北点大円への投影（Campanus と共通）：</p>
+    $$\hat{N} = (\sin\varphi\cos\text{RAMC},\;\sin\varphi\sin\text{RAMC},\;-\cos\varphi)$$
+    $$\hat{h}_p = \widehat{\hat{N} \times \hat{P}_n},\quad
+      \hat{e}_p = (0,\;-\sin\varepsilon,\;\cos\varepsilon),\quad
+      \hat{c}_d = \widehat{\hat{e}_p \times \hat{h}_p}$$
+    $$\lambda_n = \text{atan2}(c_{d,y}\cos\varepsilon + c_{d,z}\sin\varepsilon,\;c_{d,x}) \bmod 360°$$
+    <p>下半球（H5/H6/H8/H9）は対称的に導出：</p>
+    $$\lambda_{H5} = \lambda_{H11} + 180°,\quad
+      \lambda_{H6} = \lambda_{H12} + 180°,\quad
+      \lambda_{H8} = \lambda_{H2} + 180°,\quad
+      \lambda_{H9} = \lambda_{H3} + 180°$$
+    <div class="step-note">
+      $n=3$ は H1（ASC）、$n=0$ は H10（MC）に相当する。これらは赤道等分ではなく天文的に定義された軸点のため、
+      Regiomontanus の等分式ではなく前段の MC・ASC 計算から取得する。
+    </div>
+  </div>
+
+  <!-- ===== 入力値 ===== -->
+  <h2>入力値（B-1〜B-4 の出力を受ける）</h2>
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    <div id="input-summary">読み込み中…</div>
+  </div>
+
+  <!-- ===== Step 1: 赤道上の分割点 ===== -->
+  <h2>Step 1 — 赤道上の分割点ベクトル（θ = RAMC + n×30°）</h2>
+  <div class="step">
+    <div class="step-label">③④ 代入・中間値</div>
+    <p style="font-size:0.82rem;color:#555;margin:0 0 8px;">
+      ① $\theta_n = \text{RAMC} + n \times 30°$（一般式）に RAMC の数値を代入（②）し、
+      cos・sin を評価（③）して $\hat{P}_n$ を構成する。
+      Campanus と異なり、$\hat{P}_n$ の z 成分は常に 0（赤道面上）。
+    </p>
+    <div id="eq-division">計算中…</div>
+    <div class="step-note">
+      $|\hat{P}_n| = 1$（単位ベクトル確認）。z = 0 は赤道面上にあることの定義的帰結であり、補正ではない。<br>
+      Campanus の $\hat{P}_i$ は z ≠ 0（主垂直圏は赤道面の外に出る）のに対し、
+      Regiomontanus の $\hat{P}_n$ は赤道面内に留まる。
+    </div>
+  </div>
+
+  <!-- ===== Step 2: _horizonCusp の展開（H11 を例に） ===== -->
+  <h2>Step 2 — 地平線北点大円投影（H11 を例に全展開）</h2>
+  <div class="step">
+    <div class="step-label">③④ 代入・外積計算</div>
+    <p style="font-size:0.82rem;color:#555;margin:0 0 8px;">
+      ① 一般式（記号のまま）　→　② 数値代入（φ・RAMC・ε の値を代入した式）　→　③ 評価結果（数値計算後）
+    </p>
+    <div id="horizon-cusp-detail">計算中…</div>
+    <div class="step-note">
+      この投影手順（$\hat{N}$・外積・正規化・atan2）は Campanus と完全に同一。
+      入力となる $\hat{P}$ の構成方法だけが異なる。
+    </div>
+  </div>
+
+  <!-- ===== Step 3: 全カスプ（上半球 + 下半球 ===== -->
+  <h2>Step 3 — 全カスプの黄経変換（上半球 + 下半球の明示的導出）</h2>
+  <div class="step">
+    <div class="step-label">④ 全カスプ</div>
+    <div id="all-cusps">計算中…</div>
+    <div class="step-note">
+      Regiomontanus では下半球（H5/H6/H8/H9）を「上半球 + 180°」として<strong>明示的に</strong>導出する。<br>
+      Campanus では $\hat{P}$ の z 成分の符号が反転することで外積が自動的に逆向きになるが、
+      Regiomontanus の $\hat{P}$ は z = 0 固定のため、この自動処理が成立しない。<br>
+      そのためコード上も <code>cusps[4] = normAngle(cusps[10] + 180)</code> のように明示される。
+    </div>
+  </div>
+
+  <!-- ===== Stella-JS 照合 ===== -->
+  <h2>Stella-JS 照合（housesRegiomontanus()）</h2>
+  <div class="step">
+    <div id="verify">計算中…</div>
+  </div>
+
+  <!-- ===== 出力まとめ ===== -->
+  <h2>出力まとめ — 全 12 カスプ</h2>
+  <div id="summary">計算中…</div>
+
+  <script type="module">
+    import { calculateMcAsc, normAngle }
+      from './src/astro/coordinates.js';
+    import { obliquity }
+      from './src/astro/precession.js';
+    import { housesRegiomontanus }
+      from './src/astro/houses.js';
+    import { dateToJd }
+      from './src/core/timescale.js';
+    import { getParams } from './params.js';
+
+    const f   = (v, d) => v.toFixed(d);
+    const D2R = Math.PI / 180;
+    const R2D = 180 / Math.PI;
+    function ih(id, html) { document.getElementById(id).innerHTML = html; }
+
+    const SIGNS = ['牡羊座','牡牛座','双子座','蟹座','獅子座','乙女座',
+                   '天秤座','蠍座','射手座','山羊座','水瓶座','魚座'];
+    function toDMS(deg) {
+      const abs = Math.abs(deg);
+      const d   = Math.floor(abs);
+      const m   = Math.floor((abs - d) * 60);
+      const s   = ((abs - d) * 60 - m) * 60;
+      return `${d}°${String(m).padStart(2,'0')}'${f(s,1)}"`;
+    }
+    function toSign(deg) {
+      const n  = ((deg % 360) + 360) % 360;
+      const si = Math.floor(n / 30);
+      const r  = n - si * 30;
+      const rd = Math.floor(r);
+      const rm = Math.floor((r - rd) * 60);
+      return `${SIGNS[si]} ${rd}°${String(rm).padStart(2,'0')}'`;
+    }
+
+    // ── ベクトルユーティリティ ─────────────────────────────────────────────────
+    function cross3(a, b) {
+      return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    }
+    function norm3(v) {
+      const m = Math.sqrt(v[0]**2+v[1]**2+v[2]**2);
+      return [v[0]/m, v[1]/m, v[2]/m];
+    }
+    function vecStr(v) {
+      return `(${f(v[0],6)},\\;${f(v[1],6)},\\;${f(v[2],6)})`;
+    }
+
+    // ── _horizonCusp トレース版 ───────────────────────────────────────────────
+    function horizonCuspTrace(P, ramcR, latR, epsR) {
+      const deltaN = latR - Math.PI/2;
+      const N  = [Math.cos(deltaN)*Math.cos(ramcR), Math.cos(deltaN)*Math.sin(ramcR), Math.sin(deltaN)];
+      const hp_raw = cross3(N, P);
+      const hp = norm3(hp_raw);
+      const ep = [0, -Math.sin(epsR), Math.cos(epsR)];
+      const cd_raw = cross3(ep, hp);
+      const cd = norm3(cd_raw);
+      const ce = Math.cos(epsR), se = Math.sin(epsR);
+      const xe = cd[0], ye = cd[1]*ce + cd[2]*se;
+      const lam = normAngle(Math.atan2(ye, xe) * R2D);
+      return { N, hp_raw, hp, ep, cd_raw, cd, xe, ye, lam };
+    }
+
+    try {
+      const { YEAR, MON, DAY, HR, MIN, SEC, LAT, LON, locationName } = getParams();
+
+      // ── 入力ヒント更新 ──────────────────────────────────────────────────────
+      {
+        const pad = n => String(n).padStart(2,'0');
+        const utcStr  = `${YEAR}-${pad(MON)}-${pad(DAY)} ${pad(HR)}:${pad(MIN)}:00 UTC`;
+        const jstDate = new Date(Date.UTC(YEAR,MON-1,DAY,HR,MIN,0) + 9*3600_000);
+        const jp = n => String(n).padStart(2,'0');
+        const jstStr  = `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())} ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+        const locStr  = locationName ? `${locationName}（${LAT.toFixed(4)}°N）` : `${LAT.toFixed(4)}°N`;
+        document.getElementById('page-input-hint').textContent =
+          `入力：${jstStr}（= ${utcStr}） / ${locStr}`;
+      }
+
+      const jd  = dateToJd(YEAR, MON, DAY, HR, MIN, SEC);
+      const { mc, asc, ramc } = calculateMcAsc(jd, LAT, LON);
+      const desc = normAngle(asc + 180);
+      const ic   = normAngle(mc  + 180);
+      const eps  = obliquity(jd);
+      const latR = LAT * D2R, epsR = eps * D2R, ramcR = ramc * D2R;
+
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>変数</th><th>説明</th><th>値</th></tr>` +
+        `<tr><td>RAMC</td><td>← trace_angles.html Step 0（赤道上の分割起点）</td><td><b>${f(ramc,6)}°</b></td></tr>` +
+        `<tr><td>ε</td><td>← trace_angles.html Step 1</td><td><b>${f(eps,6)}°</b></td></tr>` +
+        `<tr><td>MC（H10）</td><td>← trace_angles.html Step 2</td><td><b>${f(mc,6)}°</b>（${toSign(mc)}）</td></tr>` +
+        `<tr><td>IC（H4）</td><td>= MC + 180°</td><td><b>${f(ic,6)}°</b>（${toSign(ic)}）</td></tr>` +
+        `<tr><td>ASC（H1）</td><td>← trace_angles.html Step 3</td><td><b>${f(asc,6)}°</b>（${toSign(asc)}）</td></tr>` +
+        `<tr><td>DSC（H7）</td><td>= ASC + 180°</td><td><b>${f(desc,6)}°</b>（${toSign(desc)}）</td></tr>` +
+        `<tr><td>φ</td><td>観測地緯度（東京）</td><td>${f(LAT,4)}°</td></tr>` +
+        `</table>`
+      );
+
+      // ── Step 1: 赤道上の分割点 ────────────────────────────────────────────────
+      const nDefs = [
+        { n:1, h:'H11' },
+        { n:2, h:'H12' },
+        { n:4, h:'H2'  },
+        { n:5, h:'H3'  },
+      ];
+      const eqRows = nDefs.map(({n, h}) => {
+        const thetaDeg = normAngle(ramc + n * 30);
+        const thetaR   = thetaDeg * D2R;
+        const cosT = Math.cos(thetaR), sinT = Math.sin(thetaR);
+        const P    = [cosT, sinT, 0];
+        const magP = Math.sqrt(P[0]**2+P[1]**2+P[2]**2);
+        return `<tr>` +
+          `<td style="font-weight:bold;">${h}（n=${n}）</td>` +
+          `<td>① $\\theta_n = \\text{RAMC} + ${n} \\times 30°$</td>` +
+          `<td>② $= ${f(ramc,4)}° + ${n*30}° = ${f(thetaDeg,4)}°$</td>` +
+          `<td style="text-align:center;">$\\cos\\theta_n$<br><span style="font-family:monospace;font-size:0.85em;">= $\\cos${f(thetaDeg,4)}°$<br>= <b>${f(cosT,6)}</b></span></td>` +
+          `<td style="text-align:center;">$\\sin\\theta_n$<br><span style="font-family:monospace;font-size:0.85em;">= $\\sin${f(thetaDeg,4)}°$<br>= <b>${f(sinT,6)}</b></span></td>` +
+          `<td class="vec">③ $(${f(cosT,6)},\\;${f(sinT,6)},\\;0)$</td>` +
+          `<td style="font-family:monospace;">${f(magP,8)}</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('eq-division',
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr>` +
+          `<th>カスプ</th>` +
+          `<th>① θ の一般式</th>` +
+          `<th>② θ の数値（代入）</th>` +
+          `<th>③ cos(θ)（評価結果）</th>` +
+          `<th>③ sin(θ)（評価結果）</th>` +
+          `<th>④ $\\hat{P}_n = (\\cos\\theta_n,\\;\\sin\\theta_n,\\;0)$</th>` +
+          `<th>|P|</th>` +
+        `</tr>` +
+        eqRows +
+        `</table>`
+      );
+
+      // ── Step 2: _horizonCusp 全展開（H11 = n=1 を例に） ──────────────────────
+      const n_ex   = 1;   // H11
+      const thetaDeg_ex = normAngle(ramc + n_ex * 30);
+      const thetaR_ex   = thetaDeg_ex * D2R;
+      const P_ex = [Math.cos(thetaR_ex), Math.sin(thetaR_ex), 0];
+      const t    = horizonCuspTrace(P_ex, ramcR, latR, epsR);
+      const Nv   = t.N.map(v => f(v,6));
+      const Pv   = P_ex.map(v => f(v,6));
+      const hpv  = t.hp_raw.map(v => f(v,6));
+      const epv  = t.ep.map(v => f(v,6));
+
+      const row4 = (varCell, sym, sub, val, sep='') =>
+        `<tr${sep ? ' style="border-top:2px solid #ddd;"' : ''}>` +
+        `<td>${varCell}</td>` +
+        `<td style="font-size:0.8rem;">① ${sym}</td>` +
+        `<td style="font-size:0.78rem;color:#555;">② ${sub}</td>` +
+        `<td style="font-family:monospace;">③ ${val}</td>` +
+        `</tr>`;
+
+      ih('horizon-cusp-detail',
+        `<p style="font-size:0.85rem;">H11（n = 1, $\\theta = ${f(thetaDeg_ex,4)}°$）の $\\hat{P}$ を使って展開</p>` +
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr><th>変数</th><th>① 一般式</th><th>② 数値代入</th><th>③ 評価結果</th></tr>` +
+
+        row4(`$\\hat{P}_1$（赤道上・z=0）`,
+          `$(\\cos\\theta_1,\\;\\sin\\theta_1,\\;0)$`,
+          `$\\theta_1 = ${f(thetaDeg_ex,4)}°$`,
+          vecStr(P_ex)) +
+
+        row4(`$\\delta_N$`,
+          `$\\varphi - 90°$`,
+          `$${f(LAT,4)}° - 90°$`,
+          `${f(LAT-90,4)}°`, 'sep') +
+
+        row4(`$\\hat{N}$（地平線北点）`,
+          `$(\\sin\\varphi\\cos\\text{RAMC},\\;\\sin\\varphi\\sin\\text{RAMC},\\;-\\cos\\varphi)$`,
+          `$(\\sin${f(LAT,4)}°\\cdot\\cos${f(ramc,4)}°,\\;\\sin${f(LAT,4)}°\\cdot\\sin${f(ramc,4)}°,\\;-\\cos${f(LAT,4)}°)$`,
+          vecStr(t.N)) +
+
+        row4(`$\\hat{N}\\times\\hat{P}$（生）`,
+          `$N_yP_z - N_zP_y,\\;N_zP_x - N_xP_z,\\;N_xP_y - N_yP_x$`,
+          `$(${Nv[1]}\\cdot${Pv[2]}-${Nv[2]}\\cdot${Pv[1]},\\;${Nv[2]}\\cdot${Pv[0]}-${Nv[0]}\\cdot${Pv[2]},\\;${Nv[0]}\\cdot${Pv[1]}-${Nv[1]}\\cdot${Pv[0]})$`,
+          vecStr(t.hp_raw), 'sep') +
+
+        row4(`$\\hat{h}_p$（正規化）`,
+          `$(\\hat{N}\\times\\hat{P})\\;/\\;|\\hat{N}\\times\\hat{P}|$`,
+          `各成分を $|\\hat{N}\\times\\hat{P}|$ で除算`,
+          `<b>${vecStr(t.hp)}</b>`) +
+
+        row4(`$\\hat{e}_p$（黄道北極）`,
+          `$(0,\\;-\\sin\\varepsilon,\\;\\cos\\varepsilon)$`,
+          `$(0,\\;-\\sin${f(eps,4)}°,\\;\\cos${f(eps,4)}°)$`,
+          vecStr(t.ep), 'sep') +
+
+        row4(`$\\hat{e}_p\\times\\hat{h}_p$（生）`,
+          `$e_{p,y}h_{p,z} - e_{p,z}h_{p,y},\\;\\ldots$`,
+          `$(${epv[1]}\\cdot${hpv[2]}-${epv[2]}\\cdot${hpv[1]},\\;${epv[2]}\\cdot${hpv[0]}-${epv[0]}\\cdot${hpv[2]},\\;${epv[0]}\\cdot${hpv[1]}-${epv[1]}\\cdot${hpv[0]})$`,
+          vecStr(t.cd_raw)) +
+
+        row4(`$\\hat{c}_d$（正規化）`,
+          `$(\\hat{e}_p\\times\\hat{h}_p)\\;/\\;|\\hat{e}_p\\times\\hat{h}_p|$`,
+          `各成分を $|\\hat{e}_p\\times\\hat{h}_p|$ で除算`,
+          `<b>${vecStr(t.cd)}</b>`) +
+
+        row4(`$x_e$`,
+          `$c_{d,x}$`,
+          `$= ${f(t.cd[0],6)}$`,
+          f(t.xe,6), 'sep') +
+
+        row4(`$y_e$`,
+          `$c_{d,y}\\cos\\varepsilon + c_{d,z}\\sin\\varepsilon$`,
+          `$${f(t.cd[1],6)}\\times${f(Math.cos(epsR),6)} + ${f(t.cd[2],6)}\\times${f(Math.sin(epsR),6)}$`,
+          f(t.ye,6)) +
+
+        row4(`$\\lambda_{H11}$`,
+          `$\\text{atan2}(y_e,\\;x_e)\\bmod 360°$`,
+          `$\\text{atan2}(${f(t.ye,6)},\\;${f(t.xe,6)})$`,
+          `<b>${f(t.lam,6)}°</b>（${toSign(t.lam)}）`, 'sep') +
+
+        `</table>`
+      );
+
+      // ── Step 3: 全カスプ ──────────────────────────────────────────────────────
+      // 上半球 4 カスプを _horizonCusp で計算
+      const upper = {};
+      for (const {n, h} of nDefs) {
+        const thetaDeg = normAngle(ramc + n * 30);
+        const thetaR   = thetaDeg * D2R;
+        const P = [Math.cos(thetaR), Math.sin(thetaR), 0];
+        upper[h] = horizonCuspTrace(P, ramcR, latR, epsR).lam;
+      }
+
+      const cusps = {
+        'H1(ASC)': asc,  'H2':  upper['H2'],  'H3':  upper['H3'],
+        'H4(IC)':  ic,   'H5':  normAngle(upper['H11']+180), 'H6': normAngle(upper['H12']+180),
+        'H7(DSC)': desc, 'H8':  normAngle(upper['H2']+180),  'H9': normAngle(upper['H3']+180),
+        'H10(MC)': mc,   'H11': upper['H11'], 'H12': upper['H12'],
+      };
+      const cuspOrder = ['H1(ASC)','H2','H3','H4(IC)','H5','H6','H7(DSC)','H8','H9','H10(MC)','H11','H12'];
+
+      // 下半球の導出を明示する表
+      const lowerDerivRows = [
+        { lower:'H5',  upper:'H11', upperVal: upper['H11'] },
+        { lower:'H6',  upper:'H12', upperVal: upper['H12'] },
+        { lower:'H8',  upper:'H2',  upperVal: upper['H2']  },
+        { lower:'H9',  upper:'H3',  upperVal: upper['H3']  },
+      ].map(({lower,upper:u,upperVal}) =>
+        `<tr>` +
+        `<td><b>${lower}</b></td>` +
+        `<td>$\\lambda_{${lower}} = \\lambda_{${u}} + 180°$</td>` +
+        `<td>$= ${f(upperVal,6)}° + 180°$</td>` +
+        `<td><b>${f(normAngle(upperVal+180),6)}°</b>（${toSign(normAngle(upperVal+180))}）</td>` +
+        `</tr>`
+      ).join('');
+
+      ih('all-cusps',
+        `<p style="font-weight:bold;margin:8px 0 2px;">上半球（_horizonCusp で直接計算）</p>` +
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr><th>カスプ</th><th>n</th><th>θ = RAMC + n×30°</th><th>λ（評価結果）</th><th>宮</th></tr>` +
+        [
+          { label:'H10(MC)',  n:'—', lam:mc,           note:'軸点（MC）' },
+          { label:'H11',      n:'1', lam:upper['H11'], note:'' },
+          { label:'H12',      n:'2', lam:upper['H12'], note:'' },
+          { label:'H1(ASC)',  n:'—', lam:asc,          note:'軸点（ASC）' },
+          { label:'H2',       n:'4', lam:upper['H2'],  note:'' },
+          { label:'H3',       n:'5', lam:upper['H3'],  note:'' },
+        ].map(r =>
+          `<tr><td><b>${r.label}</b></td><td>${r.n}</td>` +
+          `<td>${r.n==='—' ? r.note : `$${f(ramc,4)}° + ${r.n}\\times 30° = ${f(normAngle(ramc+Number(r.n)*30),4)}°$`}</td>` +
+          `<td><b>${f(r.lam,6)}°</b></td><td>${toSign(r.lam)}</td></tr>`
+        ).join('') +
+        `</table>` +
+        `<p style="font-weight:bold;margin:14px 0 2px;">下半球（上半球 + 180° で明示的に導出）</p>` +
+        `<table class="trace" style="font-size:0.82rem;">` +
+        `<tr><th>カスプ</th><th>① 一般式</th><th>② 数値代入</th><th>③ 評価結果</th></tr>` +
+        `<tr><td>H4(IC)</td><td>$= \\lambda_{MC} + 180°$</td><td>$= ${f(mc,6)}° + 180°$</td><td><b>${f(ic,6)}°</b>（${toSign(ic)}）</td></tr>` +
+        `<tr><td>H7(DSC)</td><td>$= \\lambda_{ASC} + 180°$</td><td>$= ${f(asc,6)}° + 180°$</td><td><b>${f(desc,6)}°</b>（${toSign(desc)}）</td></tr>` +
+        lowerDerivRows +
+        `</table>`
+      );
+
+      // ── Stella-JS 照合 ─────────────────────────────────────────────────────────
+      const ref = housesRegiomontanus(jd, LAT, LON);
+      const cuspArr = cuspOrder.map(k => cusps[k]);
+      const verifyRows = cuspArr.map((mine, i) => {
+        const stella = ref.cusps[i];
+        const diff   = Math.abs(mine - stella) * 3600;
+        const cls    = diff < 1 ? 'ok' : 'err';
+        return `<tr>` +
+          `<td>${cuspOrder[i]}</td>` +
+          `<td>${f(mine,6)}°</td>` +
+          `<td>${f(stella,6)}°</td>` +
+          `<td class="${cls}">${f(diff,4)} arcsec</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('verify',
+        `<table class="trace">` +
+        `<tr><th>カスプ</th><th>本トレース</th><th>housesRegiomontanus()</th><th>差</th></tr>` +
+        verifyRows +
+        `</table>`
+      );
+
+      // ── 出力まとめ ─────────────────────────────────────────────────────────────
+      const summaryRows = cuspArr.map((deg, i) => {
+        const next = cuspArr[(i+1)%12];
+        const span = ((next - deg) + 360) % 360;
+        const diff = span - 30;
+        const diffStr = (diff >= 0 ? '+' : '') + f(diff,2) + '°';
+        const diffCls = Math.abs(diff) < 2 ? 'ok' : Math.abs(diff) < 6 ? '' : 'warn';
+        const bar = '▓'.repeat(Math.max(1, Math.round(span/2)));
+        return `<tr>` +
+          `<td>${cuspOrder[i]}</td>` +
+          `<td class="dms">${f(deg,4)}°</td>` +
+          `<td>${toDMS(((deg%360)+360)%360)}</td>` +
+          `<td>${toSign(deg)}</td>` +
+          `<td class="dms">${f(span,2)}°</td>` +
+          `<td class="${diffCls}" style="font-family:monospace;">${diffStr}</td>` +
+          `<td style="font-family:monospace;font-size:0.75rem;color:#888;letter-spacing:-1px;">${bar}</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('summary',
+        `<table class="trace">` +
+        `<tr><th>ハウス</th><th>黄経（度）</th><th>度分秒</th><th>宮</th><th>ハウス幅</th><th>±30°</th><th>← 狭い　広い →</th></tr>` +
+        summaryRows +
+        `</table>` +
+        `<div class="step-note" style="margin-top:8px;">` +
+        `Regiomontanus は天の赤道を等分するため、赤道近くの天体が多い方向のハウスが広がる傾向がある。` +
+        `Placidus・Campanus と幅の分布が異なり、東京緯度（35.7°）では MC 付近の幅が比較的均等に近い。` +
+        `</div>`
+      );
+
+      document.getElementById('status').innerHTML =
+        '<span class="ok">✓ Stella-JS の読み込みと計算完了</span>';
+
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$',  right: '$',  display: false },
+        ],
+        throwOnError: false,
+      });
+
+    } catch(e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

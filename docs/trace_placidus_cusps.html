@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — Placidus 中間カスプ</title>
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h3   { font-size: 0.95rem; margin-top: 28px; border-left: 3px solid #aaa; padding-left: 10px; color: #444; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace td:last-child { text-align: right; font-family: monospace; }
+    table.trace td:nth-child(2) { font-size: 0.82rem; color: #555; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .summary-box { background: #f8f8f8; border: 1px solid #ddd; padding: 10px 16px; border-radius: 4px; margin: 12px 0; }
+    .dms { font-family: monospace; font-weight: bold; }
+    .iter-table { font-size: 0.8rem; }
+    .iter-table td:nth-child(2) { text-align: right; font-family: monospace; }
+    .iter-table td:nth-child(3) { text-align: right; font-family: monospace; }
+    .iter-table td:nth-child(4) { text-align: right; font-family: monospace; }
+    .converged  { background: #eaffea; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — Placidus 中間カスプ（B-5）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_angles.html">B-1〜4: RAMC → ε → MC → ASC</a> ·
+    <a href="trace_placidus_highlat.html">B-6: 高緯度帯での破綻トレース →</a>
+  </div>
+  <p style="color:#888; font-size:0.85rem;">
+    Layer B-5 — Placidus ハウスシステムの中間カスプ（H2・H3・H11・H12）完全トレース<br>
+    <span id="page-input-hint">入力例：読み込み中…</span>
+  </p>
+  <p style="font-size:0.82rem; color:#555; background:#f9f9f9; border:1px solid #ddd; padding:8px 14px; border-radius:4px;">
+    本ビューでは、実装上は関数に吸収される処理も、計算過程の理解と検証のために段階的に表示しています。
+    これは最適化されたコード表現ではなく、数学的な導出と実装可能な中間ステップを対応させるための表示です。
+  </p>
+  <p style="font-size:0.82rem; color:#a05000; background:#fff8ee; border:1px solid #f0c060; padding:8px 14px; border-radius:4px;">
+    ⚑ このページは<strong>占星術の設計上の選択</strong>（ハウス分割）を扱います。
+    前段の <a href="trace_angles.html">trace_angles.html</a> までが天文計算（RAMC・ε・MC・ASC）であり、
+    「ASC を第1ハウスの起点とする」「空を12分割する」「Placidus 法で分割する」という選択には
+    天文的な必然性はありません。詳細は <a href="trace_angles.html#layer-boundary">trace_angles.html の末尾</a> を参照。
+  </p>
+  <div id="status">Stella-JS を読み込み中…</div>
+
+  <!-- ===== 入力値サマリー ===== -->
+  <h2>入力値（B-1〜B-4 の出力を受ける）</h2>
+  <div class="step">
+    <div class="step-label">前提値（← trace_angles.html の出力）</div>
+    <div id="input-summary">読み込み中…</div>
+    <div class="step-note">
+      RAMC・ε・MC・ASC・DSC・IC は <a href="trace_angles.html">trace_angles.html</a> で導出済みの値を使用。<br>
+      本ページではこれらを入力として受け取り、Placidus 中間カスプを算出する。
+    </div>
+  </div>
+
+  <!-- ===== Placidus の定義 ===== -->
+  <h2>Placidus ハウスシステムの定義</h2>
+  <div class="step">
+    <div class="step-label">② 定義・公式</div>
+    <p>
+      Placidus 法では、各ハウスカスプを「そのカスプ上の天体が子午線（MC）から ASC まで到達するのに
+      要する時間弧（Diurnal Semi-Arc）の分数点」として定義する。
+    </p>
+    $$\text{DSHA}(\theta) = \arccos\!\bigl(-\tan\varphi \cdot \tan\delta(\theta)\bigr)$$
+    $$\delta(\theta) = \arcsin\!\bigl(\sin\varepsilon \cdot \sin\lambda(\theta)\bigr)$$
+    $$\lambda(\theta) = \text{atan2}\!\bigl(\sin\theta,\; \cos\theta \cdot \cos\varepsilon\bigr)$$
+    <p>中間カスプの赤経 $\theta$ は以下の方程式を Newton-Raphson 法で解いて求める：</p>
+    $$H_{11}:\; f(\theta) = \text{RAMC} + \tfrac{1}{3}\,\text{DSHA}(\theta) - \theta = 0$$
+    $$H_{12}:\; f(\theta) = \text{RAMC} + \tfrac{2}{3}\,\text{DSHA}(\theta) - \theta = 0$$
+    $$H_{9}:\;\; f(\theta) = \text{RAMC} - \tfrac{1}{3}\,\text{DSHA}(\theta) - \theta = 0$$
+    $$H_{8}:\;\; f(\theta) = \text{RAMC} - \tfrac{2}{3}\,\text{DSHA}(\theta) - \theta = 0$$
+    <p>収束後の赤経 $\theta$ を黄経 $\lambda$ に変換してカスプ値とする：</p>
+    $$\lambda_{\text{cusp}} = \text{atan2}(\sin\theta,\; \cos\theta \cdot \cos\varepsilon) \bmod 360°$$
+    <p>下半球カスプは上半球から派生する：</p>
+    $$H_2 = H_8 + 180°,\quad H_3 = H_9 + 180°,\quad H_5 = H_{11} + 180°,\quad H_6 = H_{12} + 180°$$
+    <div class="step-note">
+      出典：Meeus "Astronomical Algorithms" 2nd ed. Ch.24（Placidus 半弧法）。<br>
+      $\theta$：カスプの赤経（Right Ascension）。$\varphi$：観測地の地理緯度。<br>
+      $\delta(\theta)$：赤経 $\theta$ に対応する赤緯（Declination）。<br>
+      $\text{DSHA}(\theta)$：昼行半弧（Diurnal Semi-Arc）。天体が子午線から地平線まで移動する時間弧（度）。<br>
+      「atan2 を使った RA→黄経変換」は MC 算出式と同じ変換。
+    </div>
+  </div>
+
+  <!-- ===== Newton-Raphson 法の説明 ===== -->
+  <h2>Newton-Raphson 収束法</h2>
+  <div class="step">
+    <div class="step-label">② アルゴリズム</div>
+    <p>
+      $f(\theta) = 0$ を解くため、初期値 $\theta_0 = \text{RAMC}$ から以下を繰り返す：
+    </p>
+    $$\theta_{n+1} = \theta_n - \frac{f(\theta_n)}{f'(\theta_n)},\qquad f'(\theta_n) \approx \frac{f(\theta_n + h) - f(\theta_n - h)}{2h}$$
+    <p>$|\theta_{n+1} - \theta_n| < 10^{-9}$（度）で収束と判定する。</p>
+    <div class="step-note">
+      数値微分のステップ幅：$h = 10^{-7}$（度）。<br>
+      各イテレーションで $f(\theta)$・$f'(\theta)$・$\Delta\theta$ の値をトレース表示する。<br>
+      最大 1ステップあたり 60° に制限（高緯度での atan2 分岐跳びを防ぐ）。
+    </div>
+  </div>
+
+  <!-- ===== Step 1: DSHA の導出（H11 を例に） ===== -->
+  <h2>Step 1 — DSHA(θ) の導出（H11 の初期値を例に）</h2>
+
+  <div class="step">
+    <div class="step-label">① 入力値</div>
+    <div id="dsha-input">計算中…</div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">③④ 代入・中間値</div>
+    <div id="dsha-calc">計算中…</div>
+    <div class="step-note">
+      DSHA は「カスプ上の天体が子午線（MC）から地平線（ASC）まで移動するのに要する時間弧」。<br>
+      $\delta(\theta) > 0$（北赤緯）のとき DSHA &gt; 90°、$\delta(\theta) < 0$（南赤緯）のとき DSHA &lt; 90°。
+    </div>
+  </div>
+
+  <!-- ===== Step 2: Newton-Raphson 収束 ===== -->
+  <h2>Step 2 — Newton-Raphson 収束（上半球 4カスプ）</h2>
+
+  <h3>H11 の収束（RAMC + DSHA/3 = θ）</h3>
+  <div class="step">
+    <div id="nr-h11">計算中…</div>
+  </div>
+
+  <h3>H12 の収束（RAMC + 2·DSHA/3 = θ）</h3>
+  <div class="step">
+    <div id="nr-h12">計算中…</div>
+  </div>
+
+  <h3>H9 の収束（RAMC − DSHA/3 = θ）</h3>
+  <div class="step">
+    <div id="nr-h9">計算中…</div>
+  </div>
+
+  <h3>H8 の収束（RAMC − 2·DSHA/3 = θ）</h3>
+  <div class="step">
+    <div id="nr-h8">計算中…</div>
+  </div>
+
+  <!-- ===== Step 3: θ → 黄経変換 ===== -->
+  <h2>Step 3 — 収束した θ → 黄経変換</h2>
+  <div class="step">
+    <div class="step-label">④-a 赤経 → 黄経</div>
+    <div id="theta-to-ecl">計算中…</div>
+    <div class="step-note">
+      変換式 $\lambda = \text{atan2}(\sin\theta,\; \cos\theta \cdot \cos\varepsilon)$ は
+      MC 算出式（B-3）と同じ形。赤経座標系（天の赤道上）から黄道座標系への変換。
+    </div>
+  </div>
+
+  <!-- ===== Step 4: 下半球カスプの派生 ===== -->
+  <h2>Step 4 — 下半球カスプ（H2・H3・H5・H6）の派生</h2>
+  <div class="step">
+    <div class="step-label">④ 派生</div>
+    <div id="lower-cusps">計算中…</div>
+    <div class="step-note">
+      黄道は大円であるため、上半球カスプと下半球カスプは正確に 180° 対称になる。
+    </div>
+  </div>
+
+  <!-- ===== Step 5: 度→度分秒変換 ===== -->
+  <h2>Step 5 — 各カスプの度→度分秒・宮変換</h2>
+  <div id="dms-section">計算中…</div>
+
+  <!-- ===== Stella-JS 照合 ===== -->
+  <h2>Stella-JS 照合（housesPlacidus()）</h2>
+  <div class="step">
+    <div id="verify">計算中…</div>
+  </div>
+
+  <!-- ===== 全カスプまとめ ===== -->
+  <h2>出力まとめ — 全 12 カスプ</h2>
+  <div id="summary">計算中…</div>
+
+  <script type="module">
+    import { calculateMcAsc, normAngle }
+      from './src/astro/coordinates.js';
+    import { obliquity }
+      from './src/astro/precession.js';
+    import { housesPlacidus, solveNewton }
+      from './src/astro/houses.js';
+    import { dateToJd, jdUtcToTdb }
+      from './src/core/timescale.js';
+    import { J2000_JD }
+      from './src/core/constants.js';
+    import { getParams } from './params.js';
+
+    // ── ユーティリティ ────────────────────────────────────────────────────────
+    const f   = (v, d) => v.toFixed(d);
+    const D2R = Math.PI / 180;
+    const R2D = 180 / Math.PI;
+
+    function ih(id, html) { document.getElementById(id).innerHTML = html; }
+    function v(id, text)  { document.getElementById(id).textContent = text; }
+
+    const SIGNS = ['牡羊座','牡牛座','双子座','蟹座','獅子座','乙女座',
+                   '天秤座','蠍座','射手座','山羊座','水瓶座','魚座'];
+
+    function toDMS(deg) {
+      const abs = Math.abs(deg);
+      const d   = Math.floor(abs);
+      const m   = Math.floor((abs - d) * 60);
+      const s   = ((abs - d) * 60 - m) * 60;
+      return `${d}°${String(m).padStart(2,'0')}'${f(s,1)}"`;
+    }
+
+    function toSign(deg) {
+      const n  = ((deg % 360) + 360) % 360;
+      const si = Math.floor(n / 30);
+      const r  = n - si * 30;
+      const rd = Math.floor(r);
+      const rm = Math.floor((r - rd) * 60);
+      return `${SIGNS[si]} ${rd}°${String(rm).padStart(2,'0')}'`;
+    }
+
+    /** ④-E 度→度分秒変換の途中式 HTML を生成 */
+    function dmsTrace(label, deg) {
+      const n   = ((deg % 360) + 360) % 360;
+      const d   = Math.floor(n);
+      const mf  = (n - d) * 60;
+      const m   = Math.floor(mf);
+      const sf  = (mf - m) * 60;
+      const s   = Math.round(sf * 10) / 10;
+      const si  = Math.floor(n / 30);
+      const rem = n - si * 30;
+      const remD = Math.floor(rem);
+      const remMf = (rem - remD) * 60;
+      const remM  = Math.floor(remMf);
+      return (
+        `<div class="step"><div class="step-label">④-E ${label}</div>` +
+        `$$${f(n,4)}° \\;\\rightarrow\\; \\text{整数部} = ${d}°$$` +
+        `$$${f(n-d,4)} \\times 60 = ${f(mf,4)}'` +
+        ` \\;\\rightarrow\\; \\text{整数部} = ${m}',\\quad` +
+        ` ${f(mf-m,4)} \\times 60 = ${f(sf,2)}''$$` +
+        `$$= ${d}°\\,${m}'\\,${f(s,1)}''$$` +
+        `<div class="step-note">` +
+        `宮変換：$${d}° \\div 30° = ${si}$ 宮目（${SIGNS[si]}）、` +
+        `余り $${d}° - ${si*30}° = ${remD}°${remM}'$（${SIGNS[si]} ${remD}°${String(remM).padStart(2,'0')}'）` +
+        `</div></div>`
+      );
+    }
+
+    /**
+     * Newton-Raphson の収束過程を記録するソルバー（トレース用）
+     * @returns {{ theta: number, iters: Array<{n,theta,f,df,delta}> }}
+     */
+    function solveNewtonTrace(func, x0, { tol = 1e-9, maxIter = 50, h = 1e-7, maxStep = 60 } = {}) {
+      let x = x0;
+      const iters = [];
+      for (let i = 0; i < maxIter; i++) {
+        const fx  = func(x);
+        const dfx = (func(x + h) - func(x - h)) / (2 * h);
+        let dx = -fx / dfx;
+        if (maxStep !== null) dx = Math.max(-maxStep, Math.min(maxStep, dx));
+        const xNew = x + dx;
+        iters.push({ n: i + 1, theta: x, f: fx, df: dfx, delta: dx, converged: Math.abs(dx) < tol });
+        x = xNew;
+        if (Math.abs(dx) < tol) break;
+      }
+      return { theta: x, iters };
+    }
+
+    /** Newton-Raphson 収束テーブル HTML を生成 */
+    function nrTable(label, fraction, ramc, dshaFn, epsR) {
+      const func = theta => ramc + fraction * dshaFn(theta) - theta;
+      const { theta: thetaFinal, iters } = solveNewtonTrace(func, ramc);
+
+      const sign = fraction >= 0 ? '+' : '-';
+      // KaTeX 用：分子・分母を個別に持つ
+      const fracNum = (Math.abs(fraction) === 1/3) ? '1' : '2';
+      const fracDen = '3';
+      // 平文用
+      const fracStr = `${fracNum}/${fracDen}`;
+
+      let rows = iters.map(it => {
+        const cls = it.converged ? ' class="converged"' : '';
+        return `<tr${cls}>` +
+          `<td>${it.n}</td>` +
+          `<td>${f(it.theta, 8)}</td>` +
+          `<td>${f(it.f, 10)}</td>` +
+          `<td>${f(it.df, 8)}</td>` +
+          `<td>${f(it.delta, 10)}</td>` +
+          `</tr>`;
+      }).join('');
+
+      return (
+        `<div class="step-label">③ ${label}（$f = ${sign}\\tfrac{${fracNum}}{${fracDen}}$）の収束</div>` +
+        `<p style="font-size:0.85rem;">$f(\\theta) = \\text{RAMC} ${sign} \\tfrac{${fracNum}}{${fracDen}}\\,\\text{DSHA}(\\theta) - \\theta,` +
+        `\\quad \\theta_0 = \\text{RAMC} = ${f(ramc, 6)}°$</p>` +
+        `<table class="trace iter-table">` +
+        `<tr>` +
+          `<th>反復 n</th>` +
+          `<th>θ_n（°）</th>` +
+          `<th>f(θ_n)</th>` +
+          `<th>f'(θ_n)</th>` +
+          `<th>Δθ = −f/f'</th>` +
+        `</tr>` +
+        rows +
+        `</table>` +
+        `<p style="font-size:0.85rem;margin-top:6px;">` +
+          `収束した赤経 $\\theta_{${iters.length}} = $ <b>${f(thetaFinal, 8)}°</b>` +
+          `（${iters.length} 反復）` +
+        `</p>`
+      );
+    }
+
+    try {
+      const { YEAR, MON, DAY, HR, MIN, SEC, LAT, LON, locationName } = getParams();
+
+      // ── 入力ヒント更新 ──────────────────────────────────────────────────────
+      {
+        const pad = n => String(n).padStart(2,'0');
+        const utcStr  = `${YEAR}-${pad(MON)}-${pad(DAY)} ${pad(HR)}:${pad(MIN)}:00 UTC`;
+        const jstDate = new Date(Date.UTC(YEAR,MON-1,DAY,HR,MIN,0) + 9*3600_000);
+        const jp = n => String(n).padStart(2,'0');
+        const jstStr  = `${jstDate.getUTCFullYear()}-${jp(jstDate.getUTCMonth()+1)}-${jp(jstDate.getUTCDate())} ${jp(jstDate.getUTCHours())}:${jp(jstDate.getUTCMinutes())} JST`;
+        const locStr  = locationName ? `${locationName}（${LAT.toFixed(4)}°N）` : `${LAT.toFixed(4)}°N`;
+        document.getElementById('page-input-hint').textContent =
+          `入力：${jstStr}（= ${utcStr}） / ${locStr}`;
+      }
+
+      const jdUtc = dateToJd(YEAR, MON, DAY, HR, MIN, SEC);
+
+      // B-1〜B-4 の出力値を再計算
+      const { mc, asc, ramc } = calculateMcAsc(jdUtc, LAT, LON);
+      const desc = normAngle(asc + 180);
+      const ic   = normAngle(mc  + 180);
+      const eps  = obliquity(jdUtc);
+      const latR = LAT * D2R;
+      const epsR = eps * D2R;
+
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>変数</th><th>説明</th><th>値</th></tr>` +
+        `<tr><td>JD(UTC)</td><td>ユリウス日</td><td>${f(jdUtc, 6)}</td></tr>` +
+        `<tr><td>φ</td><td>観測地緯度（東京）</td><td>${f(LAT, 4)}°</td></tr>` +
+        `<tr><td>λ_obs</td><td>観測地経度（東京）</td><td>${f(LON, 4)}°</td></tr>` +
+        `<tr><td>RAMC</td><td>← trace_angles.html Step 0</td><td><b>${f(ramc, 6)}°</b></td></tr>` +
+        `<tr><td>ε</td><td>← trace_angles.html Step 1</td><td><b>${f(eps, 6)}°</b></td></tr>` +
+        `<tr><td>MC（H10）</td><td>← trace_angles.html Step 2</td><td><b>${f(mc, 6)}°</b>（${toSign(mc)}）</td></tr>` +
+        `<tr><td>IC（H4）</td><td>= MC + 180°</td><td><b>${f(ic, 6)}°</b>（${toSign(ic)}）</td></tr>` +
+        `<tr><td>ASC（H1）</td><td>← trace_angles.html Step 3</td><td><b>${f(asc, 6)}°</b>（${toSign(asc)}）</td></tr>` +
+        `<tr><td>DSC（H7）</td><td>= ASC + 180°</td><td><b>${f(desc, 6)}°</b>（${toSign(desc)}）</td></tr>` +
+        `</table>`
+      );
+
+      // ── DSHA 関数 ──────────────────────────────────────────────────────────────
+      function dsha(thetaDeg) {
+        const ra    = (thetaDeg % 360) * D2R;
+        const lam   = Math.atan2(Math.sin(ra), Math.cos(ra) * Math.cos(epsR));
+        const sinD  = Math.max(-1, Math.min(1, Math.sin(epsR) * Math.sin(lam)));
+        const delta = Math.asin(sinD);
+        const td    = Math.max(-1, Math.min(1, -Math.tan(latR) * Math.tan(delta)));
+        return Math.acos(td) * R2D;
+      }
+
+      // ── Step 1: DSHA の導出（θ = RAMC を初期値として例示） ─────────────────────
+      const theta0 = ramc;
+      const ra0    = (theta0 % 360) * D2R;
+      const lam0   = Math.atan2(Math.sin(ra0), Math.cos(ra0) * Math.cos(epsR));
+      const sinD0  = Math.max(-1, Math.min(1, Math.sin(epsR) * Math.sin(lam0)));
+      const delta0 = Math.asin(sinD0);
+      const td0    = -Math.tan(latR) * Math.tan(delta0);
+      const td0c   = Math.max(-1, Math.min(1, td0));
+      const dsha0  = Math.acos(td0c) * R2D;
+
+      ih('dsha-input',
+        `$\\theta_0 = \\text{RAMC} = ${f(ramc, 6)}°,\\quad \\varphi = ${f(LAT, 4)}°,\\quad \\varepsilon = ${f(eps, 6)}°$`
+      );
+
+      ih('dsha-calc',
+        `<table class="trace">` +
+        `<tr><th>変数</th><th>計算式</th><th>値</th></tr>` +
+        `<tr><td>ra</td><td>= θ × π/180 = ${f(theta0,6)} × π/180</td><td>${f(ra0, 8)} rad</td></tr>` +
+        `<tr><td>λ(θ)</td>` +
+          `<td>= atan2(sin(ra), cos(ra)·cos ε) = atan2(${f(Math.sin(ra0),6)}, ${f(Math.cos(ra0)*Math.cos(epsR),6)})</td>` +
+          `<td>${f(lam0 * R2D, 6)}°</td></tr>` +
+        `<tr><td>sin δ(θ)</td>` +
+          `<td>= sin ε · sin λ(θ) = ${f(Math.sin(epsR),6)} × ${f(Math.sin(lam0),6)}</td>` +
+          `<td>${f(sinD0, 8)}</td></tr>` +
+        `<tr><td>δ(θ)</td>` +
+          `<td>= arcsin(sin δ) = arcsin(${f(sinD0,8)})</td>` +
+          `<td>${f(delta0 * R2D, 6)}°</td></tr>` +
+        `<tr style="border-top:2px solid #ddd;">` +
+          `<td>−tan φ · tan δ</td>` +
+          `<td>= −tan(${f(LAT,4)}°) · tan(${f(delta0*R2D,6)}°) = −${f(Math.tan(latR),6)} × ${f(Math.tan(delta0),6)}</td>` +
+          `<td>${f(td0, 8)}</td></tr>` +
+        (Math.abs(td0) > 1
+          ? `<tr class="err"><td>クランプ</td><td>|値| &gt; 1 → arccos の定義域外。[-1, 1] にクランプ（精度低下）</td><td>${f(td0c,8)}</td></tr>`
+          : `<tr class="ok"><td>定義域チェック</td><td>|値| ≤ 1 → arccos 定義域内（正常）</td><td>${f(td0c,8)}</td></tr>`) +
+        `<tr><td>DSHA(θ₀)</td>` +
+          `<td>= arccos(${f(td0c,8)}) × 180/π</td>` +
+          `<td><b>${f(dsha0, 6)}°</b></td></tr>` +
+        `</table>`
+      );
+
+      // ── Step 2: Newton-Raphson 収束 ───────────────────────────────────────────
+      ih('nr-h11', nrTable('H11', +1/3, ramc, dsha, epsR));
+      ih('nr-h12', nrTable('H12', +2/3, ramc, dsha, epsR));
+      ih('nr-h9',  nrTable('H9',  -1/3, ramc, dsha, epsR));
+      ih('nr-h8',  nrTable('H8',  -2/3, ramc, dsha, epsR));
+
+      // 収束値を取得
+      function solveUpper(fraction) {
+        return solveNewton(theta => ramc + fraction * dsha(theta) - theta, ramc, { maxStep: 60 });
+      }
+      const tH11 = solveUpper(+1/3);
+      const tH12 = solveUpper(+2/3);
+      const tH9  = solveUpper(-1/3);
+      const tH8  = solveUpper(-2/3);
+
+      // ── Step 3: θ → 黄経変換 ──────────────────────────────────────────────────
+      function thetaToEcl(thetaDeg) {
+        const ra  = (thetaDeg % 360) * D2R;
+        const lam = Math.atan2(Math.sin(ra), Math.cos(ra) * Math.cos(epsR));
+        return normAngle(lam * R2D);
+      }
+
+      const ecl = {
+        H11: thetaToEcl(tH11),
+        H12: thetaToEcl(tH12),
+        H9:  thetaToEcl(tH9),
+        H8:  thetaToEcl(tH8),
+      };
+
+      ih('theta-to-ecl',
+        `<table class="trace">` +
+        `<tr><th>カスプ</th><th>収束した θ（RA）</th><th>計算式</th><th>黄経 λ</th><th>宮</th></tr>` +
+        [
+          ['H11', tH11, ecl.H11],
+          ['H12', tH12, ecl.H12],
+          ['H9',  tH9,  ecl.H9],
+          ['H8',  tH8,  ecl.H8],
+        ].map(([name, th, el]) => {
+          const ra  = (th % 360) * D2R;
+          const s   = Math.sin(ra);
+          const c   = Math.cos(ra) * Math.cos(epsR);
+          return `<tr>` +
+            `<td>${name}</td>` +
+            `<td>${f(th, 6)}°</td>` +
+            `<td>atan2(${f(s,6)}, ${f(c,6)}) → ${f(Math.atan2(s,c)*R2D,6)}°</td>` +
+            `<td><b>${f(el, 6)}°</b></td>` +
+            `<td>${toSign(el)}</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>`
+      );
+
+      // ── Step 4: 下半球カスプ ───────────────────────────────────────────────────
+      const H2 = normAngle(ecl.H8  + 180);
+      const H3 = normAngle(ecl.H9  + 180);
+      const H5 = normAngle(ecl.H11 + 180);
+      const H6 = normAngle(ecl.H12 + 180);
+
+      ih('lower-cusps',
+        `<table class="trace">` +
+        `<tr><th>カスプ</th><th>計算式</th><th>黄経</th><th>宮</th></tr>` +
+        `<tr><td>H2（第2ハウス）</td><td>H8 + 180° = ${f(ecl.H8,6)}° + 180°</td><td><b>${f(H2,6)}°</b></td><td>${toSign(H2)}</td></tr>` +
+        `<tr><td>H3（第3ハウス）</td><td>H9 + 180° = ${f(ecl.H9,6)}° + 180°</td><td><b>${f(H3,6)}°</b></td><td>${toSign(H3)}</td></tr>` +
+        `<tr><td>H5（第5ハウス）</td><td>H11 + 180° = ${f(ecl.H11,6)}° + 180°</td><td><b>${f(H5,6)}°</b></td><td>${toSign(H5)}</td></tr>` +
+        `<tr><td>H6（第6ハウス）</td><td>H12 + 180° = ${f(ecl.H12,6)}° + 180°</td><td><b>${f(H6,6)}°</b></td><td>${toSign(H6)}</td></tr>` +
+        `</table>`
+      );
+
+      // ── Step 5: 度→度分秒変換（中間カスプのみ） ──────────────────────────────
+      const dmsEntries = [
+        ['H2（第2ハウス）',  H2],
+        ['H3（第3ハウス）',  H3],
+        ['H8（第8ハウス）',  ecl.H8],
+        ['H9（第9ハウス）',  ecl.H9],
+        ['H11（第11ハウス）', ecl.H11],
+        ['H12（第12ハウス）', ecl.H12],
+        ['H5（第5ハウス）',  H5],
+        ['H6（第6ハウス）',  H6],
+      ];
+      let dmsHtml = dmsEntries.map(([label, deg]) => dmsTrace(label, deg)).join('');
+      ih('dms-section', dmsHtml);
+
+      // ── Stella-JS 照合 ─────────────────────────────────────────────────────────
+      const ref = housesPlacidus(jdUtc, LAT, LON);
+      const CUSP_NAMES = ['H1(ASC)','H2','H3','H4(IC)','H5','H6','H7(DSC)','H8','H9','H10(MC)','H11','H12'];
+
+      const myMap = {
+        0: asc, 3: ic, 6: desc, 9: mc,
+        10: ecl.H11, 11: ecl.H12, 7: ecl.H8, 8: ecl.H9,
+        4: H5, 5: H6, 1: H2, 2: H3,
+      };
+
+      const verifyRows = Array.from({length: 12}, (_, i) => {
+        const mine = myMap[i];
+        const stella = ref.cusps[i];
+        const diff = Math.abs(mine - stella) * 3600;
+        const cls = diff < 1 ? 'ok' : diff < 10 ? '' : 'err';
+        return `<tr>` +
+          `<td>${CUSP_NAMES[i]}</td>` +
+          `<td>${f(mine, 6)}°</td>` +
+          `<td>${f(stella, 6)}°</td>` +
+          `<td class="${cls}">${f(diff, 3)} arcsec</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('verify',
+        `<table class="trace">` +
+        `<tr><th>カスプ</th><th>本トレース</th><th>housesPlacidus()</th><th>差</th></tr>` +
+        verifyRows +
+        `</table>` +
+        `<div class="step-note">差が 1 arcsec 未満：正常。差が大きい場合は Newton-Raphson の収束誤差または丸め誤差。</div>`
+      );
+
+      // ── 全カスプまとめ ─────────────────────────────────────────────────────────
+      const allCusps = {
+        1: asc, 2: H2, 3: H3, 4: ic, 5: H5, 6: H6,
+        7: desc, 8: ecl.H8, 9: ecl.H9, 10: mc, 11: ecl.H11, 12: ecl.H12,
+      };
+
+      const cuspArr = Object.values(allCusps);  // H1〜H12 の順
+      const summaryRows = Object.entries(allCusps).map(([n, deg], i) => {
+        const nm   = n == 1 ? 'ASC' : n == 4 ? 'IC' : n == 7 ? 'DSC' : n == 10 ? 'MC' : '';
+        const next = cuspArr[(i + 1) % 12];
+        const span = ((next - deg) + 360) % 360;
+        const diff = span - 30;
+        const diffStr = (diff >= 0 ? '+' : '') + f(diff, 2) + '°';
+        const diffCls = Math.abs(diff) < 2 ? 'ok' : Math.abs(diff) < 6 ? '' : 'warn';
+        // ビジュアルバー（1文字 ≈ 2°）
+        const barLen = Math.max(1, Math.round(span / 2));
+        const bar = '▓'.repeat(barLen);
+        return `<tr>` +
+          `<td>H${n}${nm ? `（${nm}）` : ''}</td>` +
+          `<td class="dms">${f(deg, 4)}°</td>` +
+          `<td>${toDMS(((deg%360)+360)%360)}</td>` +
+          `<td>${toSign(deg)}</td>` +
+          `<td class="dms">${f(span, 2)}°</td>` +
+          `<td class="${diffCls}" style="font-family:monospace;">${diffStr}</td>` +
+          `<td style="font-family:monospace; font-size:0.75rem; color:#888; letter-spacing:-1px;">${bar}</td>` +
+          `</tr>`;
+      }).join('');
+
+      ih('summary',
+        `<table class="trace">` +
+        `<tr><th>ハウス</th><th>黄経（度）</th><th>度分秒</th><th>宮</th><th>ハウス幅</th><th>±30°</th><th>← 狭い　広い →</th></tr>` +
+        summaryRows +
+        `</table>` +
+        `<div class="step-note" style="margin-top:8px;">` +
+        `Equal House ならすべてのハウス幅が 30° で均等。Placidus では観測地の緯度・時刻によって幅が大きくばらつく。<br>` +
+        `これが「Placidus ハウスが不均等」と言われる理由。ASC 付近（H1・H6・H7・H12）が広く、MC 付近（H3・H4・H9・H10）が狭くなる傾向がある。` +
+        `</div>`
+      );
+
+      document.getElementById('status').innerHTML =
+        '<span class="ok">✓ Stella-JS の読み込みと計算完了</span>';
+
+      // KaTeX 再レンダリング（動的挿入された数式）
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$',  right: '$',  display: false },
+        ],
+        throwOnError: false,
+      });
+
+    } catch (e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

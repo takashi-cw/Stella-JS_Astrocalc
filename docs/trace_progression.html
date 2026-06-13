@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — プログレッション・ディレクション（F-1〜F-4）</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 980px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h2.layerF { background: #f8f0ff; border-left-color: #7030a0; }
+    h3   { font-size: 0.95rem; margin-top: 28px; border-left: 3px solid #aaa; padding-left: 10px; color: #444; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace td.r { text-align: right; font-family: monospace; }
+    table.trace td.c { text-align: center; }
+    table.trace tr.hit { background: #eaffea; font-weight: bold; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .badge { font-size: 0.72rem; padding: 1px 6px; border-radius: 3px; color: #fff; }
+    .badge-f { background: #7030a0; }
+    .formula-box { background: #f8f0ff; border: 1px solid #d0b0f0; border-radius: 4px; padding: 10px 20px; margin: 8px 0; }
+    .src-box  { font-size: 0.78rem; color: #444; background: #f8f8f8; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; margin: 8px 0; }
+    .note-box { font-size: 0.82rem; color: #1a4a1a; background: #f0fff4; border: 1px solid #90d090; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    .warn-box { font-size: 0.82rem; color: #a05000; background: #fff8ee; border: 1px solid #f0c060; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    .err-box  { font-size: 0.82rem; color: #900; background: #fff0f0; border: 1px solid #f09090; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    code { font-family: monospace; background: #f4f4f4; padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
+    .pd-block { background: #f8f0ff; border: 1px solid #c8a0e0; border-radius: 6px; padding: 14px 18px; margin: 14px 0; }
+    .pd-block h4 { margin: 0 0 8px; font-size: 0.9rem; color: #5010a0; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — プログレッション・ディレクション（F-1〜F-4）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_ayanamsha.html">← E-1〜3: アヤナムシャ</a>
+  </div>
+  <div id="status">⏳ BSP 読み込み中…</div>
+
+  <!-- ===== 概要 ===== -->
+  <h2 class="layerF"><span class="badge badge-f">LAYER F</span> 3 手法の定義比較</h2>
+
+  <div class="step">
+    <div class="step-label">手法の対比</div>
+    <table class="trace">
+      <tr><th>手法</th><th>何を動かすか</th><th>計算の核</th><th>時間換算</th><th>出典</th></tr>
+      <tr>
+        <td><strong>F-1 セカンダリー</strong></td>
+        <td>天体全部を実際に進行</td>
+        <td>$\text{JD}_\text{prog} = \text{JD}_\text{natal} + \text{age}$</td>
+        <td>1 日 = 1 年</td>
+        <td>Ptolemy "Tetrabiblos" Bk.III</td>
+      </tr>
+      <tr>
+        <td><strong>F-2 ソーラーアーク</strong></td>
+        <td>全天体を同量だけ移動</td>
+        <td>$\Delta\odot = \lambda_\odot^\text{prog} - \lambda_\odot^\text{natal}$</td>
+        <td>太陽進行量 ≈ 1°/年</td>
+        <td>Naibod (1557年)</td>
+      </tr>
+      <tr>
+        <td><strong>F-3 プライマリー</strong></td>
+        <td>天球の日周回転で弧度を測る</td>
+        <td>$\text{Arc} = \text{OA}_\text{sig} - \text{OA}_\text{prom}$</td>
+        <td>1° 弧度 = 1 年</td>
+        <td>Ptolemy "Tetrabiblos" Bk.III Ch.10–14</td>
+      </tr>
+    </table>
+    <div class="step-note">
+      F-1・F-2 は黄道上の黄経演算（経度差の算術）。F-3 は赤道座標系での球面幾何計算（昇交差分と斜赤経）。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">入力値（全 F セクション共通）</div>
+    <div id="input-summary"></div>
+  </div>
+
+  <!-- ===================================================
+       F-1: セカンダリープログレッション
+       =================================================== -->
+  <h2 class="layerF"><span class="badge badge-f">F-1</span> セカンダリープログレッション</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <div class="formula-box">
+      $$\text{JD}_\text{prog} = \text{JD}_\text{natal} + \text{age\_years}$$
+    </div>
+    <div class="src-box">
+      出典（定義層）：Ptolemy, "Tetrabiblos" Bk.III — 誕生後 1 太陽日の天体運動が 1 太陽年に対応する。<br>
+      出典（JD 算術）：Meeus, "Astronomical Algorithms" Ch.7<br>
+      計算：出生 JD（UTC）に年齢（年数）を日数として加算し、同一のパイプライン（BSP → 光行時 → 光行差 → 歳差）で再計算する。
+    </div>
+  </div>
+
+  <h3>Step F1-1 — 進行 JD の導出</h3>
+  <div id="f1-jd"></div>
+
+  <h3>Step F1-2 — 進行チャートの惑星黄経（BSP 再計算）</h3>
+  <div class="step">
+    <div class="step-label">計算パイプライン（Layer A と同一、進行 JD で実行）</div>
+    <ol style="font-size:0.85rem; margin:4px 0 0 18px; color:#555;">
+      <li>進行 JD (TDB) で <code>bsp.computePosition(naif, 399, prog_jdTdb)</code> → 幾何学的位置ベクトル</li>
+      <li>光行時補正：$\tau = r / c$ で過去の位置を取得</li>
+      <li>光偏差（太陽以外）：<code>applyLightDeflection()</code></li>
+      <li>年周光行差：<code>applyAberration()</code>（地球速度も進行 JD で再計算）</li>
+      <li>of-date 歳差：<code>icrsToEcliptic(x, y, z, prog_jdTdb)</code></li>
+    </ol>
+  </div>
+  <div id="f1-prog-planets"></div>
+
+  <h3>Step F1-3 — 出生 vs 進行 黄経差（進行量）</h3>
+  <div id="f1-delta"></div>
+
+  <!-- ===================================================
+       F-2: ソーラーアーク
+       =================================================== -->
+  <h2 class="layerF"><span class="badge badge-f">F-2</span> ソーラーアーク・ディレクション</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <div class="formula-box">
+      $$\text{Solar Arc} = \operatorname{norm360}\!\bigl(\lambda_\odot^\text{prog} - \lambda_\odot^\text{natal}\bigr)$$
+      $$\lambda_\text{directed} = \operatorname{norm360}\!\bigl(\lambda_\text{natal} + \text{Solar Arc}\bigr)$$
+    </div>
+    <div class="src-box">
+      出典：Naibod (Valentinus Naibodus), "Enarratio Elementorum Astrologiae" (1557) — 年間平均太陽運動量 ≈ 59'08"/年 を 1 単位とする手法の起源。<br>
+      現代実装：F-1 の進行太陽黄経と出生太陽黄経の差として導出する。<br>
+      参照：Holden, J.H., "A History of Horoscopic Astrology" (AFA, 2006)
+    </div>
+  </div>
+
+  <h3>Step F2-1 — ソーラーアークの導出</h3>
+  <div id="f2-arc"></div>
+
+  <h3>Step F2-2 — 全天体への適用</h3>
+  <div id="f2-directed"></div>
+
+  <!-- ===================================================
+       F-3: プライマリーディレクション
+       =================================================== -->
+  <h2 class="layerF"><span class="badge badge-f">F-3</span> プライマリーディレクション（第一動法）</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <p>
+      天球の日周運動（地球の自転）によって、プロミッサ（発令体）が
+      シグニフィカタ（受体）の斜赤経（OA）に到達するまでの弧度を測る。
+    </p>
+    <div class="formula-box">
+      $$\sin(\text{AD}) = \tan\phi \cdot \tan\delta$$
+      $$\text{OA} = \operatorname{norm360}(\alpha - \text{AD})$$
+      $$\text{Arc} = \operatorname{norm360}(\text{OA}_\text{sig} - \text{OA}_\text{prom})$$
+      $$\text{年齢} \approx \text{Arc} \;[\text{°}] \quad \text{(Ptolemy/Naibod：1° = 1年)}$$
+    </div>
+    <div class="src-box">
+      出典（定義層）：Ptolemy, "Tetrabiblos" Bk.III Ch.10–14<br>
+      出典（球面幾何の完全導出）：Gansten, M., "Primary Directions: Astrology's Old Master Technique", Wessex Astrologer (2009) pp.147–150<br>
+      出典（座標変換）：Meeus, "Astronomical Algorithms" Ch.13 式 13.3–13.4（eclipticToEquatorial と同一式）<br>
+      使用 ε：of-date 黄道傾斜角（<code>obliquity(jdTdb)</code>）— 23.44° 固定より精密
+    </div>
+    <div class="warn-box">
+      ⚠️ <strong>周極条件（境界）：</strong> $|\tan\phi \cdot \tan\delta| > 1$ のとき AD は定義されない（周極または下極の天体）。<br>
+      この場合 $\arcsin$ の引数が $|x| > 1$ となり、JavaScript では <code>Math.asin(x) = NaN</code> が返る。<br>
+      該当ケースは以下の表で <span class="err">⚠ 周極</span> として表示する。
+    </div>
+  </div>
+
+  <h3>Step F3-1 — 入力値（出生天体の黄経・黄緯・ε）</h3>
+  <div id="f3-input"></div>
+
+  <h3>Step F3-2 — 黄道座標 → 赤道座標変換（of-date ε 使用）</h3>
+  <div class="step">
+    <div class="step-label">変換式（Meeus Ch.13 式 13.3–13.4）</div>
+    <div class="formula-box">
+      $$\alpha = \operatorname{atan2}\!\bigl(\sin\lambda\cos\varepsilon - \tan\beta\sin\varepsilon,\;\cos\lambda\bigr)$$
+      $$\delta = \arcsin\!\bigl(\sin\beta\cos\varepsilon + \cos\beta\sin\varepsilon\sin\lambda\bigr)$$
+    </div>
+  </div>
+  <div id="f3-equatorial"></div>
+
+  <h3>Step F3-3 — 昇交差分 AD と斜赤経 OA</h3>
+  <div class="step">
+    <div class="step-label">球面三角法による導出（Gansten pp.147–150）</div>
+    <div class="formula-box">
+      $$\sin(\text{AD}) = \tan\phi \cdot \tan\delta \qquad \text{AD} = \arcsin(\tan\phi\cdot\tan\delta)$$
+      $$\text{OA} = \operatorname{norm360}(\alpha - \text{AD})$$
+    </div>
+    <div class="step-note">
+      $\phi$：観測地の地理緯度。$\delta$：天体赤緯。$\alpha$：天体赤経。<br>
+      AD &gt; 0 のとき OA &lt; RA（北緯・正赤緯）、AD &lt; 0 のとき OA &gt; RA（北緯・負赤緯）。
+    </div>
+  </div>
+  <div id="f3-oa"></div>
+
+  <h3>Step F3-4 — プライマリー弧度と年換算</h3>
+  <div id="f3-arc"></div>
+
+  <!-- ===================================================
+       F-4: 3手法の重ね合わせ比較表
+       =================================================== -->
+  <h2 class="layerF"><span class="badge badge-f">F-4</span> 3 手法の重ね合わせ比較</h2>
+
+  <div class="step">
+    <div class="step-label">出生黄経 / 進行黄経（F-1）/ 方向黄経（F-2 ソーラーアーク）の 3 列比較</div>
+    <div class="step-note">
+      F-1（セカンダリー）は実際の天体位置を進行後 JD で再計算した値。<br>
+      F-2（ソーラーアーク）は出生黄経にソーラーアークを一律加算した値。<br>
+      2 手法の差はソーラーアークと各天体の個別進行量との差に相当する。
+    </div>
+  </div>
+  <div id="f4-comparison"></div>
+
+  <!-- ===== スクリプト ===== -->
+  <script type="module">
+    import { loadBsp, parseBsp }
+      from './src/core/bsp-reader.js';
+    import { icrsToEcliptic, normAngle,
+             eclipticToEquatorial,
+             applyAberration, applyLightDeflection,
+             calculateMcAsc }
+      from './src/astro/coordinates.js';
+    import { dateToJd, jdUtcToTdb }
+      from './src/core/timescale.js';
+    import { obliquity }
+      from './src/astro/precession.js';
+    import { getParams } from './params.js';
+
+    // ── ユーティリティ ─────────────────────────────────────────────
+    const f   = (x, d = 6) => (isNaN(x) ? '—' : Number(x).toFixed(d));
+    const ih  = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+    const norm360 = x => ((x % 360) + 360) % 360;
+    const C_KM_PER_DAY = 299792.458 * 86400;
+
+    const SIGNS = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
+    function toSign(deg) {
+      const n = normAngle(deg);
+      const si = Math.floor(n / 30);
+      const rem = n - si * 30;
+      const d = Math.floor(rem);
+      const m = Math.floor((rem - d) * 60);
+      const s = Math.round(((rem - d) * 60 - m) * 60);
+      return `${SIGNS[si]}座 ${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+    function toDMS(deg) {
+      const n = normAngle(deg);
+      const d = Math.floor(n);
+      const m = Math.floor((n - d) * 60);
+      const s = Math.round(((n - d) * 60 - m) * 60);
+      return `${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+    function toDMSsigned(deg) {
+      const sign = deg < 0 ? '−' : '+';
+      const n = Math.abs(deg);
+      const d = Math.floor(n);
+      const m = Math.floor((n - d) * 60);
+      const s = Math.round(((n - d) * 60 - m) * 60);
+      return `${sign}${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    const { Y, Mo, D, hr, mn, sc, LAT, LON, locationName } = getParams();
+    const _pad = n => String(n).padStart(2,'0');
+    const _utcStr = `${Y}-${_pad(Mo)}-${_pad(D)} ${_pad(hr)}:${_pad(mn)}:${_pad(sc)}`;
+    const _jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,sc) + 9*3600_000);
+    const _jp = n => String(n).padStart(2,'0');
+    const _jstStr = `${_jstDate.getUTCFullYear()}-${_jp(_jstDate.getUTCMonth()+1)}-${_jp(_jstDate.getUTCDate())} ${_jp(_jstDate.getUTCHours())}:${_jp(_jstDate.getUTCMinutes())}:00 JST`;
+    const _locStr = locationName || `${LAT.toFixed(4)}°N, ${LON.toFixed(4)}°E`;
+    const AGE = 30;  // 進行年数
+
+    const PLANETS = [
+      { naif: 10,  name: '太陽 ☉' },
+      { naif: 301, name: '月 ☽'   },
+      { naif: 1,   name: '水星 ☿' },
+      { naif: 2,   name: '金星 ♀' },
+      { naif: 4,   name: '火星 ♂' },
+      { naif: 5,   name: '木星 ♃' },
+      { naif: 6,   name: '土星 ♄' },
+    ];
+
+    // BSP から of-date 黄経を取得する共通関数
+    async function getPlanetLons(bsp, jdTdb, earthSsb) {
+      const DT = 0.5 / 86400;
+      const eP = bsp.computePosition(399, 0, jdTdb + DT);
+      const eM = bsp.computePosition(399, 0, jdTdb - DT);
+      const vx = (eP[0] - eM[0]) / (2 * DT);
+      const vy = (eP[1] - eM[1]) / (2 * DT);
+      const vz = (eP[2] - eM[2]) / (2 * DT);
+      const sunSsb = bsp.computePosition(10, 0, jdTdb);
+      const sx = sunSsb[0] - earthSsb[0];
+      const sy = sunSsb[1] - earthSsb[1];
+      const sz = sunSsb[2] - earthSsb[2];
+
+      return PLANETS.map(({ naif, name }) => {
+        const geoPos  = bsp.computePosition(naif, 399, jdTdb);
+        const r       = Math.sqrt(geoPos[0]**2 + geoPos[1]**2 + geoPos[2]**2);
+        const tau     = r / C_KM_PER_DAY;
+        const past    = bsp.computePosition(naif, 0, jdTdb - tau);
+        let ax = past[0] - earthSsb[0];
+        let ay = past[1] - earthSsb[1];
+        let az = past[2] - earthSsb[2];
+        if (naif !== 10) {
+          const ld = applyLightDeflection(ax, ay, az, sx, sy, sz);
+          ax = ld.x; ay = ld.y; az = ld.z;
+        }
+        const ab = applyAberration(ax, ay, az, vx, vy, vz);
+        const ecl = icrsToEcliptic(ab.x, ab.y, ab.z, jdTdb);
+        return { naif, name, lon: ecl.lon, lat: ecl.lat };
+      });
+    }
+
+    try {
+      // ── BSP 読み込み ──────────────────────────────────────────
+      const buf = await loadBsp('./data/catalogs/de440s.bsp');
+      const bsp = parseBsp(buf);
+
+      // ── 出生時刻系 ────────────────────────────────────────────
+      const jdUtcN = dateToJd(Y, Mo, D, hr, mn, sc);
+      const jdTdbN = jdUtcToTdb(jdUtcN);
+      const epsN   = obliquity(jdTdbN);
+
+      // ── 進行時刻系 ────────────────────────────────────────────
+      const jdUtcP = jdUtcN + AGE;          // 1日 = 1年
+      const jdTdbP = jdUtcToTdb(jdUtcP);
+      const epsP   = obliquity(jdTdbP);
+
+      // 出生日のカレンダー近似（表示用）
+      const progDate = new Date(Date.UTC(Y, Mo - 1, D, hr, mn, sc));
+      progDate.setUTCDate(progDate.getUTCDate() + AGE);
+      const progDateStr = progDate.toISOString().slice(0, 10);
+
+      // ── 出生チャート の惑星黄経 ────────────────────────────────
+      const earthSsbN = bsp.computePosition(399, 0, jdTdbN);
+      const natalPlanets = await getPlanetLons(bsp, jdTdbN, earthSsbN);
+
+      // ── 進行チャートの惑星黄経 ────────────────────────────────
+      const earthSsbP = bsp.computePosition(399, 0, jdTdbP);
+      const progPlanets  = await getPlanetLons(bsp, jdTdbP, earthSsbP);
+
+      // ASC（出生）
+      const anglesN = calculateMcAsc(jdUtcN, LAT, LON);
+      const ascLon  = anglesN.asc;
+      const mcLon   = anglesN.mc;
+
+      // ── 入力値サマリー ─────────────────────────────────────────
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>項目</th><th>出生（natal）</th><th>進行（progressed, age=${AGE}）</th></tr>` +
+        `<tr><td>日付（UTC）</td><td class="r">${_utcStr}</td><td class="r">${progDateStr} ${_pad(hr)}:${_pad(mn)}:${_pad(sc)}</td></tr>` +
+        `<tr><td>日付（JST）</td><td class="r" colspan="2">${_jstStr}</td></tr>` +
+        `<tr><td>JD（UTC）</td><td class="r">${f(jdUtcN, 9)}</td><td class="r">${f(jdUtcP, 9)}</td></tr>` +
+        `<tr><td>JD（TDB）</td><td class="r">${f(jdTdbN, 9)}</td><td class="r">${f(jdTdbP, 9)}</td></tr>` +
+        `<tr><td>$\\varepsilon$（of-date）</td><td class="r">${f(epsN, 8)}°</td><td class="r">${f(epsP, 8)}°</td></tr>` +
+        `<tr><td>進行年数</td><td class="c" colspan="2">${AGE} 年（= ${AGE} 日後の天体位置）</td></tr>` +
+        `<tr><td>観測地</td><td class="c" colspan="2">${_locStr} — 北緯 ${LAT.toFixed(4)}°、東経 ${LON.toFixed(4)}°</td></tr>` +
+        `</table>`
+      );
+
+      // ── F-1: Step F1-1 — 進行 JD の導出 ──────────────────────
+      ih('f1-jd',
+        `<div class="step"><div class="step-label">代入（Meeus Ch.7）</div>` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>出生 JD（UTC）</td><td></td><td class="r">${f(jdUtcN, 9)}</td></tr>` +
+        `<tr><td>進行年数</td><td></td><td class="r">${AGE} 年</td></tr>` +
+        `<tr class="hit"><td><strong>進行 JD（UTC）</strong></td>` +
+        `<td>$\\text{JD}_\\text{natal} + ${AGE}$</td>` +
+        `<td class="r val">${f(jdUtcP, 9)}</td></tr>` +
+        `<tr><td>対応する暦日（UTC）</td><td></td><td class="r">${progDateStr}</td></tr>` +
+        `<tr><td>進行 JD（TDB）</td><td></td><td class="r">${f(jdTdbP, 9)}</td></tr>` +
+        `</table>` +
+        `<div class="step-note">出生 JD に年齢（整数・小数可）を加算するだけ。1年 = 1ユリウス日。BSP 計算は進行 JD（TDB）で実行する。</div>` +
+        `</div>`
+      );
+
+      // ── F-1: Step F1-2 — 進行惑星黄経 ────────────────────────
+      ih('f1-prog-planets',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>出生黄経</th><th>進行黄経</th><th>進行量（差）</th><th>星座（進行）</th></tr>` +
+        natalPlanets.map((p, i) => {
+          const pp = progPlanets[i];
+          const delta = norm360(pp.lon - p.lon);
+          const deltaS = delta > 180 ? delta - 360 : delta;
+          return `<tr>` +
+            `<td>${p.name}</td>` +
+            `<td class="r">${f(p.lon, 4)}° <small style="color:#888;">${toDMS(p.lon)}</small></td>` +
+            `<td class="r val">${f(pp.lon, 4)}° <small style="color:#888;">${toDMS(pp.lon)}</small></td>` +
+            `<td class="r">${toDMSsigned(deltaS)}</td>` +
+            `<td>${toSign(pp.lon)}</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">全天体を進行 JD（TDB）で BSP 再計算。光行時・光行差・of-date 歳差補正を適用。</div>`
+      );
+
+      // ── F-1: Step F1-3 — 進行量の一覧 ────────────────────────
+      const sunDelta = (() => {
+        const d = norm360(progPlanets[0].lon - natalPlanets[0].lon);
+        return d > 180 ? d - 360 : d;
+      })();
+
+      ih('f1-delta',
+        `<div class="step"><div class="step-label">出生 → 進行の各天体の移動量（${AGE} 年分）</div>` +
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>移動量（度）</th><th>平均速度（°/年）</th></tr>` +
+        natalPlanets.map((p, i) => {
+          const pp = progPlanets[i];
+          const d = norm360(pp.lon - p.lon);
+          const ds = d > 180 ? d - 360 : d;
+          return `<tr${i === 0 ? ' class="hit"' : ''}>` +
+            `<td>${p.name}</td>` +
+            `<td class="r">${toDMSsigned(ds)}（${f(ds, 4)}°）</td>` +
+            `<td class="r">${f(ds / AGE, 4)}°/年</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">太陽の平均移動速度は約 1°/日（≈ 1°/年 in secondary progression）。月は日に約 13° 動くため、30年で大きく移動する。</div>` +
+        `</div>`
+      );
+
+      // ── F-2: Step F2-1 — ソーラーアーク ──────────────────────
+      const solarArc = norm360(progPlanets[0].lon - natalPlanets[0].lon);
+      ih('f2-arc',
+        `<div class="step"><div class="step-label">導出</div>` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>出生太陽黄経 $\\lambda_\\odot^\\text{natal}$</td><td></td><td class="r">${f(natalPlanets[0].lon, 6)}°</td></tr>` +
+        `<tr><td>進行太陽黄経 $\\lambda_\\odot^\\text{prog}$</td><td></td><td class="r">${f(progPlanets[0].lon, 6)}°</td></tr>` +
+        `<tr class="hit"><td><strong>Solar Arc $\\Delta\\odot$</strong></td>` +
+        `<td>$\\operatorname{norm360}(${f(progPlanets[0].lon,4)}° - ${f(natalPlanets[0].lon,4)}°)$</td>` +
+        `<td class="r val">${f(solarArc, 6)}°（${toDMS(solarArc)}）</td></tr>` +
+        `</table>` +
+        `<div class="step-note">ソーラーアーク ≈ ${f(solarArc / AGE, 4)}°/年（平均太陽運動量。Naibod の理論値 ≈ 0.9856°/年）</div>` +
+        `</div>`
+      );
+
+      // ── F-2: Step F2-2 — 方向黄経 ────────────────────────────
+      ih('f2-directed',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>出生黄経</th><th>+ Solar Arc（${f(solarArc,4)}°）</th><th>方向黄経</th><th>星座（方向）</th></tr>` +
+        natalPlanets.map(p => {
+          const dir = norm360(p.lon + solarArc);
+          return `<tr>` +
+            `<td>${p.name}</td>` +
+            `<td class="r">${f(p.lon, 4)}°</td>` +
+            `<td class="r">+ ${f(solarArc, 4)}°</td>` +
+            `<td class="r val">${f(dir, 4)}° <small style="color:#888;">${toDMS(dir)}</small></td>` +
+            `<td>${toSign(dir)}</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">F-2 は全天体が同量（= Solar Arc）だけ移動するため、天体間の角度関係（アスペクト）は不変。F-1 との差が各天体固有の「追加進行量」に相当する。</div>`
+      );
+
+      // ── F-3: Step F3-1 — 入力値 ──────────────────────────────
+      // 出生チャートで使用（プライマリーは出生時点の位置に基づく）
+      // ASC・MC も追加
+      const natalAll = [
+        ...natalPlanets,
+        { name: 'ASC', lon: ascLon, lat: 0.0 },
+        { name: 'MC',  lon: mcLon,  lat: 0.0 },
+      ];
+
+      ih('f3-input',
+        `<table class="trace">` +
+        `<tr><th>天体・点</th><th>出生黄経 $\\lambda$</th><th>出生黄緯 $\\beta$</th><th>星座</th></tr>` +
+        natalAll.map(p =>
+          `<tr><td>${p.name}</td>` +
+          `<td class="r">${f(p.lon, 6)}°</td>` +
+          `<td class="r">${f(p.lat, 6)}°</td>` +
+          `<td>${toSign(p.lon)}</td></tr>`
+        ).join('') +
+        `</table>` +
+        `<div class="step-note">使用 $\\varepsilon = ${f(epsN, 6)}°$（出生 JD の of-date 値）。ASC・MC の黄緯 $\\beta = 0°$ は黄道上にある点として定義。</div>`
+      );
+
+      // ── F-3: Step F3-2 — 赤道座標変換 ────────────────────────
+      const eqCoords = natalAll.map(p => {
+        const eq = eclipticToEquatorial(p.lon, p.lat, epsN);
+        return { ...p, ra: eq.ra, dec: eq.dec };
+      });
+
+      ih('f3-equatorial',
+        `<table class="trace">` +
+        `<tr><th>天体・点</th><th>$\\lambda$（黄経）</th><th>$\\beta$（黄緯）</th><th>$\\alpha$（赤経 RA）</th><th>$\\delta$（赤緯 Dec）</th></tr>` +
+        eqCoords.map(p =>
+          `<tr><td>${p.name}</td>` +
+          `<td class="r">${f(p.lon, 4)}°</td>` +
+          `<td class="r">${f(p.lat, 4)}°</td>` +
+          `<td class="r val">${f(p.ra, 6)}°</td>` +
+          `<td class="r val">${f(p.dec, 6)}°</td></tr>`
+        ).join('') +
+        `</table>`
+      );
+
+      // ── F-3: Step F3-3 — AD と OA ─────────────────────────────
+      const phi = LAT;
+      const tanPhi = Math.tan(phi * Math.PI / 180);
+
+      const oaCoords = eqCoords.map(p => {
+        const tanDec = Math.tan(p.dec * Math.PI / 180);
+        const sinAD  = tanPhi * tanDec;
+        const ad     = Math.asin(sinAD) * 180 / Math.PI;   // NaN if |sinAD| > 1
+        const oa     = isNaN(ad) ? NaN : norm360(p.ra - ad);
+        const circ   = Math.abs(sinAD) > 1;
+        return { ...p, sinAD, ad, oa, circ };
+      });
+
+      ih('f3-oa',
+        `<div class="step"><div class="step-label">計算（$\\phi = ${LAT}°$）</div>` +
+        `<table class="trace">` +
+        `<tr><th>天体・点</th><th>$\\tan\\phi\\cdot\\tan\\delta$</th><th>AD（昇交差分）</th><th>OA（斜赤経）</th><th>状態</th></tr>` +
+        oaCoords.map(p => {
+          const stateCell = p.circ
+            ? `<span class="err">⚠ 周極（$|x|=${f(Math.abs(p.sinAD),3)} > 1$）</span>`
+            : `<span class="ok">正常</span>`;
+          return `<tr>` +
+            `<td>${p.name}</td>` +
+            `<td class="r">${f(p.sinAD, 6)}</td>` +
+            `<td class="r">${isNaN(p.ad) ? '<span class="err">NaN</span>' : f(p.ad, 4) + '°'}</td>` +
+            `<td class="r${!p.circ ? ' val' : ''}">${isNaN(p.oa) ? '<span class="err">未定義</span>' : f(p.oa, 4) + '°'}</td>` +
+            `<td class="c">${stateCell}</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">` +
+        `臨界赤緯（$\\phi = ${LAT}°$ での周極限界）= $\\pm${f(Math.atan(1 / Math.abs(tanPhi)) * 180 / Math.PI, 2)}°$。` +
+        `これを超える赤緯の天体は AD が定義されないため、プライマリーディレクションの計算不可。` +
+        `</div>` +
+        `</div>`
+      );
+
+      // ── F-3: Step F3-4 — 代表的な方向の弧度計算 ──────────────
+      // 上半球（OA 基準）でのプライマリーペア
+      const PAIRS = [
+        { prom: '月 ☽',   sig: 'ASC' },
+        { prom: '太陽 ☉', sig: 'MC'  },
+        { prom: '火星 ♂', sig: 'ASC' },
+        { prom: '木星 ♃', sig: 'ASC' },
+        { prom: '土星 ♄', sig: 'MC'  },
+      ];
+
+      const oaMap = {};
+      oaCoords.forEach(p => { oaMap[p.name] = p; });
+
+      const pdResults = PAIRS.map(pair => {
+        const prom = oaMap[pair.prom];
+        const sig  = oaMap[pair.sig];
+        if (!prom || !sig || prom.circ || sig.circ) {
+          return { ...pair, arc: NaN, years: NaN, blocked: true };
+        }
+        const arc = norm360(sig.oa - prom.oa);
+        return { ...pair, arc, years: arc, blocked: false };
+      });
+
+      ih('f3-arc',
+        `<div class="step"><div class="step-label">Arc = norm360(OA_sig − OA_prom)　[上半球・Ptolemy ムンデーン方式]</div>` +
+        `<table class="trace">` +
+        `<tr><th>プロミッサ</th><th>OA（prom）</th><th>シグニフィカタ</th><th>OA（sig）</th><th>弧度 Arc</th><th>≈ 年齢</th></tr>` +
+        pdResults.map(pd => {
+          const prom = oaMap[pd.prom];
+          const sig  = oaMap[pd.sig];
+          if (pd.blocked) {
+            return `<tr><td>${pd.prom}</td><td class="c" colspan="4"><span class="err">周極条件のため計算不可</span></td><td></td></tr>`;
+          }
+          return `<tr>` +
+            `<td>${pd.prom}</td>` +
+            `<td class="r">${f(prom.oa, 4)}°</td>` +
+            `<td>${pd.sig}</td>` +
+            `<td class="r">${f(sig.oa, 4)}°</td>` +
+            `<td class="r val">${f(pd.arc, 4)}°</td>` +
+            `<td class="r">${f(pd.years, 1)} 年</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">` +
+        `Ptolemy/Naibod の年換算：弧度 1° = 年齢 1 年。弧度 360° は「再び同じ点に戻るまで」を意味し、実際の占星術では小さい弧度（通常 90° 以下）を使用する。` +
+        `</div>` +
+        `</div>`
+      );
+
+      // ── F-4: 3手法比較表 ───────────────────────────────────────
+      ih('f4-comparison',
+        `<table class="trace">` +
+        `<tr>` +
+        `<th>天体</th>` +
+        `<th>出生黄経<br><small>（natal）</small></th>` +
+        `<th>進行黄経（F-1）<br><small>セカンダリー</small></th>` +
+        `<th>方向黄経（F-2）<br><small>ソーラーアーク</small></th>` +
+        `<th>F-1 と F-2 の差<br><small>（個別進行との差）</small></th>` +
+        `</tr>` +
+        natalPlanets.map((p, i) => {
+          const pp  = progPlanets[i];
+          const dir = norm360(p.lon + solarArc);
+          const diff = norm360(pp.lon - dir);
+          const diffS = diff > 180 ? diff - 360 : diff;
+          return `<tr>` +
+            `<td>${p.name}</td>` +
+            `<td class="r">${f(p.lon, 4)}°<br><small style="color:#888;">${toSign(p.lon)}</small></td>` +
+            `<td class="r">${f(pp.lon, 4)}°<br><small style="color:#888;">${toSign(pp.lon)}</small></td>` +
+            `<td class="r">${f(dir, 4)}°<br><small style="color:#888;">${toSign(dir)}</small></td>` +
+            `<td class="r" style="color:${Math.abs(diffS) > 1 ? '#c06000' : '#1a8a1a'};">${toDMSsigned(diffS)}</td>` +
+            `</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">` +
+        `F-1（セカンダリー）と F-2（ソーラーアーク）の差が大きい天体ほど、その天体固有の進行速度が太陽と異なることを示す。<br>` +
+        `月は最も速く動くため差が大きい。土星・木星などの外惑星は太陽に近い速度のため差が小さい。` +
+        `</div>`
+      );
+
+      document.getElementById('status').textContent = '✓ 計算完了';
+
+      // KaTeX 再レンダリング
+      const rerender = () => {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true  },
+              { left: '$',  right: '$',  display: false }
+            ],
+            throwOnError: false
+          });
+        }
+      };
+      rerender();
+      setTimeout(rerender, 200);
+
+    } catch (e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — アラビックパーツ・ロット（D-1〜D-4）</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 960px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h2.layerD { background: #fff4e6; border-left-color: #c06020; }
+    h2.algo   { background: #f0f4ff; border-left-color: #3366bb; }
+    h3   { font-size: 0.95rem; margin-top: 28px; border-left: 3px solid #aaa; padding-left: 10px; color: #444; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    .day  { color: #c06020; font-weight: bold; }
+    .night{ color: #3355aa; font-weight: bold; }
+    .hit  { background: #eaffea; font-weight: bold; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace td.r { text-align: right; font-family: monospace; }
+    table.trace td.c { text-align: center; }
+    table.lots th.day-col   { background: #fff0e0; }
+    table.lots th.night-col { background: #e8eeff; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .dms { font-family: monospace; font-weight: bold; }
+    .badge { font-size: 0.72rem; padding: 1px 6px; border-radius: 3px; color: #fff; }
+    .badge-a { background: #888; }
+    .badge-b { background: #228844; }
+    .badge-c { background: #7744cc; }
+    .badge-d { background: #c06020; }
+    .note-box { font-size: 0.82rem; color: #a05000; background: #fff8ee; border: 1px solid #f0c060; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    .src-box  { font-size: 0.78rem; color: #444; background: #f8f8f8; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; margin: 8px 0; }
+    code { font-family: monospace; background: #f4f4f4; padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
+    .formula-box { background: #f4f8ff; border: 1px solid #b8d0f0; border-radius: 4px; padding: 10px 20px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — アラビックパーツ・ロット（D-1〜D-4）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_house_placement.html">← C-1 ハウス帰属</a> ·
+    <a href="trace_ayanamsha.html">E-1〜3: アヤナムシャ →</a>
+  </div>
+  <div id="status">⏳ BSP 読み込み中…</div>
+
+  <!-- ===== 概要 ===== -->
+  <h2 class="layerD"><span class="badge badge-d">LAYER D</span> アラビックパーツ・ロットとは</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <p>
+      ロット（Lot / アラビックパーツ）は黄道上の仮想点で、3点の黄経から計算される。<br>
+      Al-Biruni§491 の表現：「A から B までの距離を C から投影した点」
+    </p>
+    <div class="formula-box">
+      $$\text{Lot} = \operatorname{norm360}(C + A - B) = (C + A - B) \bmod 360°$$
+    </div>
+    <div class="src-box">
+      出典（定義層）：Al-Biruni, "The Book of Instruction in the Elements of the Art of Astrology"（1029年）Part V §483–539<br>
+      出典（定義層）：Ptolemy, "Tetrabiblos" Bk.III Ch.11（Part of Fortune の昼夜別定義）<br>
+      計算層：黄道上の角度加減算のみ（球面三角法不要）
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 昼夜分岐</div>
+    <p>
+      フォーチュン・スピリット等の一部ロットは昼生まれと夜生まれで $A$・$B$ を入れ替える。<br>
+      判定条件：<strong>太陽の地平高度 $h > 0°$</strong> なら昼（太陽が地平線上）、$h \leq 0°$ なら夜。
+    </p>
+    <div class="step-note">
+      D-4 で昼夜判定を行い、その結果を D-1・D-2 の計算に引き継ぐ。
+    </div>
+  </div>
+
+  <!-- ===================================================
+       D-4：昼夜判定
+       =================================================== -->
+  <h2 class="layerD"><span class="badge badge-d">D-4</span> 昼夜判定（太陽の地平高度）</h2>
+
+  <div class="step">
+    <div class="step-label">① 目的</div>
+    <p>
+      出生時刻・観測地における太陽の地平高度 $h$ を求め、昼生まれ（$h > 0°$）か夜生まれ（$h \leq 0°$）かを判定する。
+    </p>
+    <div class="src-box">
+      地平高度の計算式：Meeus "Astronomical Algorithms" Ch.13（球面三角法による地平座標変換）<br>
+      $\sin h = \sin\phi\,\sin\delta + \cos\phi\,\cos\delta\,\cos H$<br>
+      $H$：時角（= LST − 赤経 RA）、$\phi$：観測緯度、$\delta$：天体赤緯
+    </div>
+  </div>
+
+  <h3>Step D4-0 — 入力値</h3>
+  <div id="d4-input"></div>
+
+  <h3>Step D4-1 — 太陽の視位置（黄経・黄緯）</h3>
+  <div id="d4-sun-ecl"></div>
+
+  <h3>Step D4-2 — 黄道座標 → 赤道座標</h3>
+  <div class="step">
+    <div class="step-label">変換式</div>
+    <div class="formula-box">
+      $$\alpha = \operatorname{atan2}\!\bigl(\sin\lambda\cos\varepsilon - \tan\beta\,\sin\varepsilon,\;\cos\lambda\bigr)$$
+      $$\delta = \arcsin\!\bigl(\sin\beta\cos\varepsilon + \cos\beta\sin\varepsilon\sin\lambda\bigr)$$
+    </div>
+    <div class="step-note">
+      $\lambda$：黄経（度）、$\beta$：黄緯（度）、$\varepsilon$：黄道傾斜角（of-date）<br>
+      $\alpha$：赤経（RA、度）、$\delta$：赤緯（Dec、度）<br>
+      出典：Meeus "Astronomical Algorithms" Ch.13 式 13.3–13.4
+    </div>
+  </div>
+  <div id="d4-sun-eq"></div>
+
+  <h3>Step D4-3 — 地平高度の計算</h3>
+  <div class="step">
+    <div class="step-label">変換式</div>
+    <div class="formula-box">
+      $$H = \text{LST} - \alpha \quad (\text{時角})$$
+      $$\sin h = \sin\phi\,\sin\delta + \cos\phi\,\cos\delta\,\cos H$$
+    </div>
+    <div class="step-note">
+      $H$：時角（LST と赤経 $\alpha$ の差）。$\phi$：観測地緯度。<br>
+      出典：Meeus "Astronomical Algorithms" Ch.13 式 13.6
+    </div>
+  </div>
+  <div id="d4-altitude"></div>
+
+  <h3>Step D4-4 — 判定結果</h3>
+  <div id="d4-result"></div>
+
+  <h3>Step D4-5 — 境界条件の開示</h3>
+  <div class="step">
+    <div class="step-label">B-D1：$h = 0°$ ちょうどの扱い（定義上の恣意的選択）</div>
+    <p>
+      太陽が地平線上にちょうど位置する瞬間（$h = 0°$）は、昼とも夜とも言えない境界である。<br>
+      本トレースでは慣習に従い <strong>$h \leq 0°$ を夜</strong>として扱う（つまり $h = 0°$ ちょうどは「夜」に分類される）。
+    </p>
+    <div class="warn-box">
+      ⚠️ <strong>Al-Biruni §483 および Ptolemy "Tetrabiblos" Bk.III Ch.11 は $h = 0°$ の境界を明示していない。</strong><br>
+      誕生時刻が日の出・日没前後に近い場合、この選択によってフォーチュン・スピリットの計算式が丸ごと入れ替わる。<br>
+      影響量：フォーチュンの昼夜差 $= 2 \times (\lambda_\text{Moon} - \lambda_\text{Sun})$（最大数十度〜180° 以上の差が生じる）
+    </div>
+    <div id="d4-boundary-h0"></div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">B-D2：大気差（refraction）補正なし</div>
+    <p>
+      本トレースでは <strong>幾何学的地平高度</strong>（大気差補正なし）を使用する。<br>
+      実際の観測では大気差により太陽は幾何学的に地平線下でも見える。
+    </p>
+    <table class="trace">
+      <tr><th>項目</th><th>値</th></tr>
+      <tr><td>大気差の標準補正量（地平線付近）</td><td class="r">≈ +0.57°（= 34'）</td></tr>
+      <tr><td>幾何学的日の出・日没の条件</td><td class="r">$h = 0°$</td></tr>
+      <tr><td>視覚的日の出・日没（大気差込み）の幾何学的高度</td><td class="r">$h \approx -0.57°$</td></tr>
+    </table>
+    <div class="step-note">
+      出典（大気差）：Meeus "Astronomical Algorithms" Ch.15（標準大気モデルの補正量）<br>
+      誕生時刻が視覚的日の出・日没に近い場合（幾何学的 $-0.57° \lesssim h \lesssim 0°$）は、
+      大気差補正の有無によって昼夜判定が逆転する可能性がある。
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">B-D3：極地（極昼・極夜）での挙動</div>
+    <p>
+      高緯度地帯では太陽が 24 時間昇り続ける（極昼）または沈み続ける（極夜）が発生する。<br>
+      地平高度の計算式 $\sin h = \sin\phi\,\sin\delta + \cos\phi\,\cos\delta\,\cos H$ は
+      <strong>いかなる緯度・時角でも定義域外にならない</strong>（$\sin h \in [-1, +1]$ が常に成立）。
+    </p>
+    <table class="trace">
+      <tr><th>状況</th><th>$h$ の範囲</th><th>D-4 の判定</th><th>ロット計算</th></tr>
+      <tr><td>極昼（夏至前後の高緯度）</td><td class="r">常に $h > 0°$</td><td class="c ok">常に昼</td><td>昼用の式を使用</td></tr>
+      <tr><td>極夜（冬至前後の高緯度）</td><td class="r">常に $h \leq 0°$</td><td class="c">常に夜</td><td>夜用の式を使用</td></tr>
+      <tr><td>通常（中緯度）</td><td class="r">$h$ が正負を交差</td><td class="c">時刻依存</td><td>昼夜に応じた式</td></tr>
+    </table>
+    <div class="step-note">
+      Primary Directions（F-3）の周極条件（$|\tan\phi\cdot\tan\delta| > 1$ で ValueError）とは異なり、
+      D-4 の地平高度計算は極地でも数学的に完全に定義される。
+    </div>
+  </div>
+
+  <!-- ===================================================
+       D-1：フォーチュン
+       =================================================== -->
+  <h2 class="layerD"><span class="badge badge-d">D-1</span> フォーチュン（幸運点 / Pars Fortunae）</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <div class="formula-box">
+      $$\text{Fortune} = \begin{cases} \operatorname{norm360}(\lambda_\text{ASC} + \lambda_\text{Moon} - \lambda_\text{Sun}) & \text{（昼生まれ）} \\ \operatorname{norm360}(\lambda_\text{ASC} + \lambda_\text{Sun} - \lambda_\text{Moon}) & \text{（夜生まれ）} \end{cases}$$
+    </div>
+    <div class="src-box">
+      出典：Ptolemy "Tetrabiblos" Bk.III Ch.11（Part of Fortune の昼夜別定義の古典的原典）<br>
+      出典：Al-Biruni §483–487（フォーチュンの詳細定義）<br>
+      計算：$\operatorname{norm360}(x) = x \bmod 360°$（黄経を 0°〜360° に収める）
+    </div>
+  </div>
+
+  <h3>Step D1-1 — 入力値（ASC・月・太陽の黄経）</h3>
+  <div id="d1-input"></div>
+
+  <h3>Step D1-2 — 昼夜分岐と数式選択</h3>
+  <div id="d1-branch"></div>
+
+  <h3>Step D1-3 — 数式代入と計算</h3>
+  <div id="d1-calc"></div>
+
+  <h3>Step D1-4 — 結果</h3>
+  <div id="d1-result"></div>
+
+  <!-- ===================================================
+       D-2：スピリット
+       =================================================== -->
+  <h2 class="layerD"><span class="badge badge-d">D-2</span> スピリット（精神点 / Pars Spiritus）</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <div class="formula-box">
+      $$\text{Spirit} = \begin{cases} \operatorname{norm360}(\lambda_\text{ASC} + \lambda_\text{Sun} - \lambda_\text{Moon}) & \text{（昼生まれ）} \\ \operatorname{norm360}(\lambda_\text{ASC} + \lambda_\text{Moon} - \lambda_\text{Sun}) & \text{（夜生まれ）} \end{cases}$$
+    </div>
+    <div class="src-box">
+      出典：Al-Biruni §488–492（スピリットの定義）<br>
+      スピリットはフォーチュンの昼夜を入れ替えたもの。<br>
+      確認：Fortune（昼）+ Spirit（昼）= $2 \times \lambda_\text{ASC} \pmod{360°}$（対称性の検証）
+    </div>
+  </div>
+
+  <h3>Step D2-1 — 数式代入と計算</h3>
+  <div id="d2-calc"></div>
+
+  <h3>Step D2-2 — 結果 + フォーチュンとの対称性確認</h3>
+  <div id="d2-result"></div>
+
+  <!-- ===================================================
+       D-3：任意ロット（16 種全表）
+       =================================================== -->
+  <h2 class="layerD"><span class="badge badge-d">D-3</span> 任意ロットの算出（Al-Biruni 16 種）</h2>
+
+  <div class="step">
+    <div class="step-label">① 一般式</div>
+    <div class="formula-box">
+      $$\text{Lot} = \operatorname{norm360}(C + A - B)$$
+      <p style="font-size:0.85rem; margin:6px 0 0;">「$A$ から $B$ までの距離を $C$ から投影する」（Al-Biruni §491）</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② フォーミュラ一覧（出典：Al-Biruni §483–539）</div>
+    <table class="trace lots">
+      <thead>
+        <tr>
+          <th rowspan="2">ロット名</th>
+          <th rowspan="2">出典</th>
+          <th colspan="3" class="day-col">昼（$h > 0°$）</th>
+          <th colspan="3" class="night-col">夜（$h \leq 0°$）</th>
+          <th rowspan="2">昼夜同一</th>
+        </tr>
+        <tr>
+          <th class="day-col">$A$</th><th class="day-col">$B$</th><th class="day-col">$C$</th>
+          <th class="night-col">$A$</th><th class="night-col">$B$</th><th class="night-col">$C$</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>フォーチュン</td><td>§483 / Ptolemy Bk.III.11</td><td>月</td><td>太陽</td><td>ASC</td><td>太陽</td><td>月</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>スピリット</td><td>§488</td><td>太陽</td><td>月</td><td>ASC</td><td>月</td><td>太陽</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>フェイス</td><td>§500</td><td>月</td><td>水星</td><td>ASC</td><td>水星</td><td>月</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>サブスタンス</td><td>§501</td><td colspan="3" style="text-align:center;">ASC + Ruler(H2) − H2<br><small style="color:#888;">Ruler = H2 カスプ星座の支配星</small></td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>結婚（男）</td><td>§511</td><td colspan="3" style="text-align:center;">ASC + 土星 − 金星</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>結婚（女）</td><td>§511</td><td colspan="3" style="text-align:center;">ASC + 金星 − 土星</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>息子</td><td>§508</td><td>木星</td><td>土星</td><td>ASC</td><td>土星</td><td>木星</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>父親</td><td>§503</td><td>太陽</td><td>土星</td><td>ASC</td><td>土星</td><td>太陽</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>母親</td><td>§504</td><td>金星</td><td>月</td><td>ASC</td><td>月</td><td>金星</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>兄弟</td><td>§507</td><td colspan="3" style="text-align:center;">ASC + 土星 − 木星</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>疾病</td><td>§514</td><td>土星</td><td>火星</td><td>ASC</td><td>火星</td><td>土星</td><td>ASC</td><td class="c">—</td></tr>
+        <tr><td>死</td><td>§516</td><td colspan="3" style="text-align:center;">土星 + 月 − H8</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>旅行</td><td>§517</td><td colspan="3" style="text-align:center;">ASC + Ruler(H9) − H9</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>友人</td><td>§500</td><td colspan="3" style="text-align:center;">ASC + 月 − 水星</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>敵</td><td>§519</td><td colspan="3" style="text-align:center;">ASC + Ruler(H12) − H12</td><td colspan="3" style="text-align:center;">同一</td><td class="c">✓</td></tr>
+        <tr><td>乗馬</td><td>§530</td><td>土星</td><td>月</td><td>ASC</td><td>月</td><td>土星</td><td>ASC</td><td class="c">—</td></tr>
+      </tbody>
+    </table>
+    <div class="step-note">
+      「昼夜同一」のロットは D-4 の判定結果に関わらず同じ式を使う。<br>
+      Ruler(HN) = 第 N ハウスの星座の支配星（伝統的支配星テーブルによる）。<br>
+      ※ Ruler・House 支配星が必要なロット（サブスタンス・旅行・敵）は今回の入力値では支配星計算を省略し、黄経 = "—" と表示する。
+    </div>
+  </div>
+
+  <h3>② 計算結果一覧</h3>
+  <div id="d3-table"></div>
+
+  <!-- ===== スクリプト ===== -->
+  <script type="module">
+    import { loadBsp, parseBsp }
+      from './src/core/bsp-reader.js';
+    import { icrsToEcliptic, normAngle,
+             eclipticToEquatorial, altitudeAzimuth,
+             calculateMcAsc, applyAberration, applyLightDeflection }
+      from './src/astro/coordinates.js';
+    import { housesPlacidus }
+      from './src/astro/houses.js';
+    import { dateToJd, jdUtcToTdb }
+      from './src/core/timescale.js';
+    import { obliquity }
+      from './src/astro/precession.js';
+    import { getParams } from './params.js';
+
+    // ── ユーティリティ ────────────────────────────────────────────
+    const f   = (x, d = 6)  => Number(x).toFixed(d);
+    const ih  = (id, html)  => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+    const SIGNS = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
+    const C_KM_PER_DAY = 299792.458 * 86400;
+
+    /** 黄経 → 宮表示（例: "双子座 12°34'56"） */
+    function toSign(deg) {
+      const n = normAngle(deg);
+      const si = Math.floor(n / 30);
+      const rem = n - si * 30;
+      const d = Math.floor(rem);
+      const m = Math.floor((rem - d) * 60);
+      const s = Math.round(((rem - d) * 60 - m) * 60);
+      return `${SIGNS[si]}座 ${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    /** 黄経 → 度分秒 */
+    function toDMS(deg) {
+      const n = normAngle(deg);
+      const d = Math.floor(n);
+      const m = Math.floor((n - d) * 60);
+      const s = Math.round(((n - d) * 60 - m) * 60);
+      return `${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    /** 角度 → ±度分秒（赤緯・高度用） */
+    function toDMSsigned(deg) {
+      const sign = deg < 0 ? '−' : '+';
+      const abs = Math.abs(deg);
+      const d = Math.floor(abs);
+      const m = Math.floor((abs - d) * 60);
+      const s = Math.round(((abs - d) * 60 - m) * 60);
+      return `${sign}${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    const { Y, Mo, D, hr, mn, sc, LAT, LON, locationName } = getParams();
+    // UTC/JST 表示文字列
+    const _pad = n => String(n).padStart(2,'0');
+    const _utcStr = `${Y}-${_pad(Mo)}-${_pad(D)} ${_pad(hr)}:${_pad(mn)}:${_pad(sc)}`;
+    const _jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,sc) + 9*3600_000);
+    const _jp = n => String(n).padStart(2,'0');
+    const _jstStr = `${_jstDate.getUTCFullYear()}-${_jp(_jstDate.getUTCMonth()+1)}-${_jp(_jstDate.getUTCDate())} ${_jp(_jstDate.getUTCHours())}:${_jp(_jstDate.getUTCMinutes())}:00 JST`;
+    const _locStr = locationName || `${LAT.toFixed(4)}°N, ${LON.toFixed(4)}°E`;
+
+    // 天体定義（NAIF コード）
+    const PLANETS = [
+      { naif: 10,  name: '太陽 ☉', sym: 'Sun'  },
+      { naif: 301, name: '月 ☽',   sym: 'Moon' },
+      { naif: 1,   name: '水星 ☿', sym: 'Mercury' },
+      { naif: 2,   name: '金星 ♀', sym: 'Venus'   },
+      { naif: 4,   name: '火星 ♂', sym: 'Mars'    },
+      { naif: 5,   name: '木星 ♃', sym: 'Jupiter' },
+      { naif: 6,   name: '土星 ♄', sym: 'Saturn'  },
+    ];
+
+    /** 正規化（0〜360°）— スクリプト全体で共有 */
+    const norm360 = x => ((x % 360) + 360) % 360;
+
+    try {
+      // ── BSP 読み込み ──────────────────────────────────────────
+      const buf = await loadBsp('./data/catalogs/de440s.bsp');
+      const bsp = parseBsp(buf);
+
+      // ── 時刻系変換 ──────────────────────────────────────────
+      const jdUtc = dateToJd(Y, Mo, D, hr, mn, sc);
+      const jdTdb = jdUtcToTdb(jdUtc);
+
+      // ── 黄道傾斜角（of-date）────────────────────────────────
+      const eps = obliquity(jdTdb);   // 度
+
+      // ── 地球速度（年周光行差用）・太陽位置（光偏差用）────
+      const earthSsb = bsp.computePosition(399, 0, jdTdb);
+      const sunSsb   = bsp.computePosition(10,  0, jdTdb);
+      const sunVecX  = sunSsb[0] - earthSsb[0];
+      const sunVecY  = sunSsb[1] - earthSsb[1];
+      const sunVecZ  = sunSsb[2] - earthSsb[2];
+
+      const DT = 0.5 / 86400;
+      const eP = bsp.computePosition(399, 0, jdTdb + DT);
+      const eM = bsp.computePosition(399, 0, jdTdb - DT);
+      const vx = (eP[0] - eM[0]) / (2 * DT);
+      const vy = (eP[1] - eM[1]) / (2 * DT);
+      const vz = (eP[2] - eM[2]) / (2 * DT);
+
+      // ── 各天体の視位置黄経を計算（光行時・光偏差・光行差を適用）──
+      const planetData = PLANETS.map(({ naif, name, sym }) => {
+        const geoPos  = bsp.computePosition(naif, 399, jdTdb);
+        const geoDist = Math.sqrt(geoPos[0] ** 2 + geoPos[1] ** 2 + geoPos[2] ** 2);
+        const tau     = geoDist / C_KM_PER_DAY;   // 光行時（日）
+
+        // 光行時補正後の位置（太陽以外）
+        const targetSsb = bsp.computePosition(naif, 0, jdTdb - tau);
+        let ax = targetSsb[0] - earthSsb[0];
+        let ay = targetSsb[1] - earthSsb[1];
+        let az = targetSsb[2] - earthSsb[2];
+
+        // 太陽の場合は光偏差なし（光偏差は太陽以外に適用）
+        if (naif !== 10) {
+          const ld = applyLightDeflection(ax, ay, az, sunVecX, sunVecY, sunVecZ);
+          ax = ld.x; ay = ld.y; az = ld.z;
+        }
+
+        // 年周光行差（戻り値は { x, y, z } の単位方向ベクトル）
+        const ab = applyAberration(ax, ay, az, vx, vy, vz);
+        ax = ab.x; ay = ab.y; az = ab.z;
+
+        // of-date 黄道黄経へ変換
+        const ecl = icrsToEcliptic(ax, ay, az, jdTdb);
+        return { naif, name, sym, lon: ecl.lon, lat: ecl.lat };
+      });
+
+      // ── 天体黄経マップ ──────────────────────────────────────
+      const lonMap = {};
+      planetData.forEach(p => { lonMap[p.sym] = p.lon; });
+      const sunLon  = lonMap['Sun'];
+      const moonLon = lonMap['Moon'];
+      const merLon  = lonMap['Mercury'];
+      const venLon  = lonMap['Venus'];
+      const marLon  = lonMap['Mars'];
+      const jupLon  = lonMap['Jupiter'];
+      const satLon  = lonMap['Saturn'];
+      const sunLat  = planetData[0].lat;
+
+      // ── ASC・MC を計算 ─────────────────────────────────────
+      const angles   = calculateMcAsc(jdUtc, LAT, LON);
+      const ascLon   = angles.asc;
+      const mcLon    = angles.mc;
+      const ramcDeg  = angles.ramc;
+
+      // ── Placidus カスプ（各ハウス取得用）────────────────
+      const placidus = housesPlacidus(jdUtc, LAT, LON);
+      const h2Lon    = placidus.cusps[1];    // House2
+      const h8Lon    = placidus.cusps[7];    // House8
+      const h9Lon    = placidus.cusps[8];    // House9
+      const h12Lon   = placidus.cusps[11];   // House12
+
+      // ── 伝統的支配星テーブル（Traditional Rulerships）──
+      // 出典：Ptolemy "Tetrabiblos" Bk.I Ch.17（支配星の定義）
+      // 各宮（0〜11）の支配星黄経を返す純粋関数
+      // 牡羊=火星, 牡牛=金星, 双子=水星, 蟹=月, 獅子=太陽, 乙女=水星,
+      // 天秤=金星, 蠍=火星, 射手=木星, 山羊=土星, 水瓶=土星, 魚=木星
+      const RULER_LON = [
+        marLon, venLon, merLon, moonLon, sunLon, merLon,   // 牡羊〜乙女
+        venLon, marLon, jupLon, satLon,  satLon, jupLon,   // 天秤〜魚
+      ];
+      const RULER_NAME = [
+        '火星', '金星', '水星', '月', '太陽', '水星',
+        '金星', '火星', '木星', '土星', '土星', '木星',
+      ];
+
+      /** カスプ黄経から伝統的支配星の黄経を返す */
+      function rulerLon(cuspLon) {
+        return RULER_LON[Math.floor(normAngle(cuspLon) / 30)];
+      }
+      /** カスプ黄経から伝統的支配星の名前を返す */
+      function rulerName(cuspLon) {
+        return RULER_NAME[Math.floor(normAngle(cuspLon) / 30)];
+      }
+
+      // ── D-4：昼夜判定 ──────────────────────────────────────
+      // Step D4-0: 入力値
+      ih('d4-input',
+        `<table class="trace">` +
+        `<tr><th>項目</th><th>値</th></tr>` +
+        `<tr><td>日時（UTC）</td><td class="r">${_utcStr}</td></tr>` +
+        `<tr><td>日時（JST）</td><td class="r">${_jstStr}</td></tr>` +
+        `<tr><td>JD（UTC）</td><td class="r">${f(jdUtc, 9)}</td></tr>` +
+        `<tr><td>JD（TDB）</td><td class="r">${f(jdTdb, 9)}</td></tr>` +
+        `<tr><td>観測地</td><td class="r">${_locStr} — 北緯 ${LAT.toFixed(4)}°、東経 ${LON.toFixed(4)}°</td></tr>` +
+        `<tr><td>黄道傾斜角 $\\varepsilon$（of-date）</td><td class="r">${f(eps, 8)}°</td></tr>` +
+        `<tr><td>LST（地方恒星時 = RAMC）</td><td class="r">${f(ramcDeg, 6)}°</td></tr>` +
+        `</table>`
+      );
+
+      // Step D4-1: 太陽の黄経・黄緯
+      ih('d4-sun-ecl',
+        `<table class="trace">` +
+        `<tr><th>項目</th><th>値</th></tr>` +
+        `<tr><td>太陽視位置 $\\lambda_{\\odot}$（黄経、of-date）</td><td class="r"><span class="val">${f(sunLon, 8)}°</span></td></tr>` +
+        `<tr><td>太陽黄緯 $\\beta_{\\odot}$</td><td class="r">${f(sunLat, 8)}°</td></tr>` +
+        `<tr><td>黄経（度分秒）</td><td class="r">${toDMS(sunLon)}</td></tr>` +
+        `<tr><td>星座位置</td><td class="r">${toSign(sunLon)}</td></tr>` +
+        `</table>` +
+        `<div class="step-note">光行時・光行差補正済みの視位置（<code>icrsToEcliptic()</code>適用後）。</div>`
+      );
+
+      // Step D4-2: 黄道 → 赤道変換
+      const { ra: sunRA, dec: sunDec } = eclipticToEquatorial(sunLon, sunLat, eps);
+      const sinRA  = Math.sin(sunLon * Math.PI / 180);
+      const cosRA  = Math.cos(sunLon * Math.PI / 180);
+      const tanBeta= Math.tan(sunLat * Math.PI / 180);
+      const sinEps = Math.sin(eps * Math.PI / 180);
+      const cosEps = Math.cos(eps * Math.PI / 180);
+
+      ih('d4-sun-eq',
+        `<div class="step"><div class="step-label">代入（$\\lambda=${f(sunLon,4)}°,\\;\\beta=${f(sunLat,6)}°,\\;\\varepsilon=${f(eps,4)}°$）</div>` +
+        `<table class="trace">` +
+        `<tr><th>中間値</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>$\\sin\\lambda$</td><td>$\\sin(${f(sunLon,4)}°)$</td><td class="r">${f(sinRA, 8)}</td></tr>` +
+        `<tr><td>$\\cos\\lambda$</td><td>$\\cos(${f(sunLon,4)}°)$</td><td class="r">${f(cosRA, 8)}</td></tr>` +
+        `<tr><td>$\\tan\\beta$</td><td>$\\tan(${f(sunLat,6)}°)$</td><td class="r">${f(tanBeta, 8)}</td></tr>` +
+        `<tr><td>$\\sin\\varepsilon$</td><td>$\\sin(${f(eps,4)}°)$</td><td class="r">${f(sinEps, 8)}</td></tr>` +
+        `<tr><td>$\\cos\\varepsilon$</td><td>$\\cos(${f(eps,4)}°)$</td><td class="r">${f(cosEps, 8)}</td></tr>` +
+        `<tr><td>$\\text{atan2 分子}$</td><td>$\\sin\\lambda\\cos\\varepsilon - \\tan\\beta\\sin\\varepsilon$</td><td class="r">${f(sinRA * cosEps - tanBeta * sinEps, 8)}</td></tr>` +
+        `<tr><td>$\\text{atan2 分母}$</td><td>$\\cos\\lambda$</td><td class="r">${f(cosRA, 8)}</td></tr>` +
+        `</table>` +
+        `<table class="trace" style="margin-top:4px;">` +
+        `<tr><th>出力</th><th>値</th><th>度分秒</th></tr>` +
+        `<tr><td>赤経 $\\alpha$</td><td class="r"><span class="val">${f(sunRA, 6)}°</span></td><td class="r">${toDMS(sunRA)}</td></tr>` +
+        `<tr><td>赤緯 $\\delta$</td><td class="r"><span class="val">${f(sunDec, 6)}°</span></td><td class="r">${toDMSsigned(sunDec)}</td></tr>` +
+        `</table></div>`
+      );
+
+      // Step D4-3: 地平高度
+      const { alt: sunAlt, az: sunAz } = altitudeAzimuth(sunRA, sunDec, jdUtc, LAT, LON);
+      const phi   = LAT * Math.PI / 180;
+      const delta = sunDec * Math.PI / 180;
+      const lst   = ramcDeg;                            // RAMC = LST
+      const H_ang = normAngle(lst - sunRA);              // 時角（0〜360°）
+      const H_signed = H_ang > 180 ? H_ang - 360 : H_ang; // 時角（±180°）
+      const sinH  = Math.sin(phi) * Math.sin(delta) +
+                    Math.cos(phi) * Math.cos(delta) * Math.cos(H_signed * Math.PI / 180);
+
+      ih('d4-altitude',
+        `<div class="step"><div class="step-label">代入</div>` +
+        `<table class="trace">` +
+        `<tr><th>中間値</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>LST（地方恒星時）</td><td></td><td class="r">${f(lst, 6)}°</td></tr>` +
+        `<tr><td>時角 $H$</td><td>$\\text{LST} - \\alpha = ${f(lst,4)}° - ${f(sunRA,4)}°$</td><td class="r">${f(H_signed, 4)}°</td></tr>` +
+        `<tr><td>$\\sin\\phi$</td><td>$\\sin(${LAT}°)$</td><td class="r">${f(Math.sin(phi), 8)}</td></tr>` +
+        `<tr><td>$\\sin\\delta$</td><td>$\\sin(${f(sunDec,4)}°)$</td><td class="r">${f(Math.sin(delta), 8)}</td></tr>` +
+        `<tr><td>$\\cos\\phi$</td><td>$\\cos(${LAT}°)$</td><td class="r">${f(Math.cos(phi), 8)}</td></tr>` +
+        `<tr><td>$\\cos\\delta$</td><td>$\\cos(${f(sunDec,4)}°)$</td><td class="r">${f(Math.cos(delta), 8)}</td></tr>` +
+        `<tr><td>$\\cos H$</td><td>$\\cos(${f(H_signed,4)}°)$</td><td class="r">${f(Math.cos(H_signed * Math.PI / 180), 8)}</td></tr>` +
+        `<tr><td>$\\sin h$</td><td>$\\sin\\phi\\sin\\delta + \\cos\\phi\\cos\\delta\\cos H$</td><td class="r">${f(sinH, 8)}</td></tr>` +
+        `</table>` +
+        `<table class="trace" style="margin-top:4px;">` +
+        `<tr><th>出力</th><th>値</th><th>度分秒</th></tr>` +
+        `<tr><td>地平高度 $h$</td><td class="r"><span class="val">${f(sunAlt, 6)}°</span></td><td class="r">${toDMSsigned(sunAlt)}</td></tr>` +
+        `<tr><td>方位角</td><td class="r">${f(sunAz, 6)}°</td><td class="r">${toDMS(sunAz)}</td></tr>` +
+        `</table></div>`
+      );
+
+      // Step D4-4: 判定
+      const isDiurnal = sunAlt > 0;
+      const diurnalLabel = isDiurnal
+        ? `<span class="day">☀ 昼生まれ（Diurnal）</span>`
+        : `<span class="night">☾ 夜生まれ（Nocturnal）</span>`;
+
+      ih('d4-result',
+        `<div class="step">` +
+        `<div class="step-label">判定</div>` +
+        `<table class="trace">` +
+        `<tr><th>条件</th><th>値</th><th>判定</th></tr>` +
+        `<tr><td>$h > 0°$（太陽が地平線上）</td><td class="r">${f(sunAlt, 6)}°</td>` +
+        `<td class="c">${isDiurnal ? '<span class="ok">✓ 成立</span>' : '<span class="err">✗ 不成立</span>'}</td></tr>` +
+        `</table>` +
+        `<p style="margin-top:12px; font-size:1rem;">→ ${diurnalLabel}</p>` +
+        `<div class="step-note">この判定結果を D-1・D-2 のロット計算に引き継ぐ。</div>` +
+        `</div>`
+      );
+
+      // ── D-4 境界条件 B-D1：h = 0° の影響量を動的表示 ───────────────
+      {
+        // 反転した場合のフォーチュンを算出して差分を表示
+        const fortuneDay  = norm360(ascLon + moonLon - sunLon);
+        const fortuneNight= norm360(ascLon + sunLon  - moonLon);
+        const delta = norm360(fortuneDay - fortuneNight);
+        const deltaShow = delta > 180 ? 360 - delta : delta;  // 最短距離
+        const moonSunDist = norm360(moonLon - sunLon);
+        const moonSunDistShow = moonSunDist > 180 ? 360 - moonSunDist : moonSunDist;
+        ih('d4-boundary-h0',
+          `<table class="trace">` +
+          `<tr><th>計算値</th><th>昼式（$h > 0°$）</th><th>夜式（$h \\leq 0°$）</th><th>差分</th></tr>` +
+          `<tr>` +
+          `  <td>フォーチュン</td>` +
+          `  <td class="r${isDiurnal ? ' val' : ''}">${f(fortuneDay, 4)}° ${toDMS(fortuneDay)}</td>` +
+          `  <td class="r${!isDiurnal ? ' val' : ''}">${f(fortuneNight, 4)}° ${toDMS(fortuneNight)}</td>` +
+          `  <td class="r" style="color:#c00;">${f(deltaShow, 2)}°</td>` +
+          `</tr>` +
+          `</table>` +
+          `<div class="step-note">` +
+          `差分 $= |2(\\lambda_\\text{Moon} - \\lambda_\\text{Sun})| = ${f(deltaShow, 2)}°$（月と太陽の角距離の 2 倍）<br>` +
+          `現在の月−太陽距離 = ${f(moonSunDistShow, 2)}°（${toDMS(moonSunDistShow)}）。` +
+          `日の出・日没直前に生まれた場合、判定が逆転するとフォーチュンが約 ${f(deltaShow, 1)}° 移動する。` +
+          `</div>`
+        );
+      }
+
+      // ── D-1：フォーチュン ──────────────────────────────────
+      // Step D1-1: 入力値
+      ih('d1-input',
+        `<table class="trace">` +
+        `<tr><th>天体・点</th><th>黄経（度）</th><th>度分秒</th><th>星座</th></tr>` +
+        `<tr><td>ASC $\\lambda_\\text{ASC}$</td><td class="r val">${f(ascLon, 6)}</td><td class="r">${toDMS(ascLon)}</td><td>${toSign(ascLon)}</td></tr>` +
+        `<tr><td>月 $\\lambda_\\text{Moon}$</td><td class="r val">${f(moonLon, 6)}</td><td class="r">${toDMS(moonLon)}</td><td>${toSign(moonLon)}</td></tr>` +
+        `<tr><td>太陽 $\\lambda_\\text{Sun}$</td><td class="r val">${f(sunLon, 6)}</td><td class="r">${toDMS(sunLon)}</td><td>${toSign(sunLon)}</td></tr>` +
+        `</table>`
+      );
+
+      // Step D1-2: 昼夜分岐
+      ih('d1-branch',
+        `<div class="step">` +
+        `<div class="step-label">D-4 の判定結果を受けて式を選択</div>` +
+        `<table class="trace">` +
+        `<tr><th>生まれ</th><th>式</th><th>選択</th></tr>` +
+        `<tr style="${isDiurnal ? 'background:#fffbe8;' : ''}">` +
+        `  <td class="day">昼（$h > 0°$）</td>` +
+        `  <td>$\\lambda_\\text{ASC} + \\lambda_\\text{Moon} - \\lambda_\\text{Sun}$</td>` +
+        `  <td class="c">${isDiurnal ? '← <span class="ok">選択</span>' : ''}</td></tr>` +
+        `<tr style="${!isDiurnal ? 'background:#fffbe8;' : ''}">` +
+        `  <td class="night">夜（$h \\leq 0°$）</td>` +
+        `  <td>$\\lambda_\\text{ASC} + \\lambda_\\text{Sun} - \\lambda_\\text{Moon}$</td>` +
+        `  <td class="c">${!isDiurnal ? '← <span class="ok">選択</span>' : ''}</td></tr>` +
+        `</table></div>`
+      );
+
+      // Step D1-3: 計算
+      const A1 = isDiurnal ? moonLon : sunLon;
+      const B1 = isDiurnal ? sunLon  : moonLon;
+      const C1 = ascLon;
+      const rawFortune = C1 + A1 - B1;
+      const fortune    = ((rawFortune % 360) + 360) % 360;
+
+      ih('d1-calc',
+        `<div class="step">` +
+        `<div class="step-label">代入（${isDiurnal ? '昼' : '夜'}式）</div>` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>$C$（ASC）</td><td></td><td class="r">${f(C1, 6)}°</td></tr>` +
+        `<tr><td>$A$（${isDiurnal ? '月' : '太陽'}）</td><td></td><td class="r">${f(A1, 6)}°</td></tr>` +
+        `<tr><td>$B$（${isDiurnal ? '太陽' : '月'}）</td><td></td><td class="r">${f(B1, 6)}°</td></tr>` +
+        `<tr><td>$C + A - B$（正規化前）</td><td>$${f(C1,4)} + ${f(A1,4)} - ${f(B1,4)}$</td><td class="r">${f(rawFortune, 6)}°</td></tr>` +
+        `<tr class="hit"><td>$\\text{Fortune} = (C+A-B) \\bmod 360°$</td><td></td><td class="r"><span class="val">${f(fortune, 6)}°</span></td></tr>` +
+        `</table></div>`
+      );
+
+      ih('d1-result',
+        `<div class="step">` +
+        `<table class="trace">` +
+        `<tr><th>フォーチュン 黄経</th><th>度分秒</th><th>星座</th></tr>` +
+        `<tr class="hit"><td class="r val">${f(fortune, 6)}°</td><td class="r">${toDMS(fortune)}</td><td>${toSign(fortune)}</td></tr>` +
+        `</table></div>`
+      );
+
+      // ── D-2：スピリット ────────────────────────────────────
+      // スピリット = フォーチュンの昼夜反転
+      const A2 = isDiurnal ? sunLon  : moonLon;
+      const B2 = isDiurnal ? moonLon : sunLon;
+      const C2 = ascLon;
+      const rawSpirit = C2 + A2 - B2;
+      const spirit    = ((rawSpirit % 360) + 360) % 360;
+
+      ih('d2-calc',
+        `<div class="step">` +
+        `<div class="step-label">代入（${isDiurnal ? '昼' : '夜'}式 — フォーチュンの A/B を入れ替え）</div>` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>$C$（ASC）</td><td></td><td class="r">${f(C2, 6)}°</td></tr>` +
+        `<tr><td>$A$（${isDiurnal ? '太陽' : '月'}）</td><td></td><td class="r">${f(A2, 6)}°</td></tr>` +
+        `<tr><td>$B$（${isDiurnal ? '月' : '太陽'}）</td><td></td><td class="r">${f(B2, 6)}°</td></tr>` +
+        `<tr><td>$C + A - B$（正規化前）</td><td>$${f(C2,4)} + ${f(A2,4)} - ${f(B2,4)}$</td><td class="r">${f(rawSpirit, 6)}°</td></tr>` +
+        `<tr class="hit"><td>$\\text{Spirit} = (C+A-B) \\bmod 360°$</td><td></td><td class="r"><span class="val">${f(spirit, 6)}°</span></td></tr>` +
+        `</table></div>`
+      );
+
+      // D-2 結果 + 対称性確認
+      const sym_sum = ((fortune + spirit) % 360 + 360) % 360;
+      const sym_2asc = (2 * ascLon % 360 + 360) % 360;
+      const symOk = Math.abs(sym_sum - sym_2asc) < 0.001;
+
+      ih('d2-result',
+        `<div class="step">` +
+        `<table class="trace">` +
+        `<tr><th>スピリット 黄経</th><th>度分秒</th><th>星座</th></tr>` +
+        `<tr class="hit"><td class="r val">${f(spirit, 6)}°</td><td class="r">${toDMS(spirit)}</td><td>${toSign(spirit)}</td></tr>` +
+        `</table>` +
+        `<table class="trace" style="margin-top:8px;">` +
+        `<tr><th colspan="3">対称性確認：Fortune + Spirit $\\equiv 2 \\times \\lambda_\\text{ASC} \\pmod{360°}$</th></tr>` +
+        `<tr><th>Fortune + Spirit</th><th>$2 \\times \\lambda_\\text{ASC}$</th><th>照合</th></tr>` +
+        `<tr><td class="r">${f(sym_sum, 6)}°</td><td class="r">${f(sym_2asc, 6)}°</td>` +
+        `<td class="c">${symOk ? '<span class="ok">✓ 一致</span>' : '<span class="err">✗ 不一致</span>'}</td></tr>` +
+        `</table></div>`
+      );
+
+      // ── D-3：任意ロット全 16 種 ───────────────────────────
+      // ロット定義テーブル（昼/夜とも同一構造）
+      // [name, A_day, B_day, C_day, A_night, B_night, C_night]
+      // null = "要支配星計算（今回省略）"
+      const LOTS = [
+        ['フォーチュン',  moonLon, sunLon,  ascLon, sunLon,  moonLon, ascLon ],
+        ['スピリット',    sunLon,  moonLon, ascLon, moonLon, sunLon,  ascLon ],
+        ['フェイス',      moonLon, merLon,  ascLon, merLon,  moonLon, ascLon ],
+        // サブスタンス：ASC + Ruler(H2) − H2（昼夜同一）
+        // Ruler(H2) = H2 カスプの星座の支配星（伝統的支配星テーブル）
+        ['サブスタンス',  rulerLon(h2Lon), h2Lon, ascLon, rulerLon(h2Lon), h2Lon, ascLon ],
+        ['結婚（男）',    satLon,  venLon,  ascLon, satLon,  venLon,  ascLon ],
+        ['結婚（女）',    venLon,  satLon,  ascLon, venLon,  satLon,  ascLon ],
+        ['息子',          jupLon,  satLon,  ascLon, satLon,  jupLon,  ascLon ],
+        ['父親',          sunLon,  satLon,  ascLon, satLon,  sunLon,  ascLon ],
+        ['母親',          venLon,  moonLon, ascLon, moonLon, venLon,  ascLon ],
+        ['兄弟',          satLon,  jupLon,  ascLon, satLon,  jupLon,  ascLon ],  // 昼夜同一
+        ['疾病',          satLon,  marLon,  ascLon, marLon,  satLon,  ascLon ],
+        ['死',            moonLon, h8Lon,   satLon, moonLon, h8Lon,   satLon ],  // 昼夜同一
+        // 旅行：ASC + Ruler(H9) − H9（昼夜同一）
+        ['旅行',          rulerLon(h9Lon), h9Lon, ascLon, rulerLon(h9Lon), h9Lon, ascLon ],
+        ['友人',          moonLon, merLon,  ascLon, moonLon, merLon,  ascLon ],  // 昼夜同一
+        // 敵：ASC + Ruler(H12) − H12（昼夜同一）
+        ['敵',            rulerLon(h12Lon), h12Lon, ascLon, rulerLon(h12Lon), h12Lon, ascLon ],
+        ['乗馬',          satLon,  moonLon, ascLon, moonLon, satLon,  ascLon ],
+      ];
+
+      let rows = '';
+      LOTS.forEach(([name, Ad, Bd, Cd, An, Bn, Cn]) => {
+        if (Ad === null) {
+          rows += `<tr><td>${name}</td><td class="c" colspan="3" style="color:#999;">支配星計算が必要（省略）</td></tr>`;
+          return;
+        }
+        const lonD = norm360(Cd + Ad - Bd);
+        const lonN = norm360(Cn + An - Bn);
+        const useLon = isDiurnal ? lonD : lonN;
+        rows +=
+          `<tr>` +
+          `<td>${name}</td>` +
+          `<td class="r" style="${isDiurnal ? 'background:#fffbe8;' : ''}">${f(lonD, 4)}°</td>` +
+          `<td class="r" style="${!isDiurnal ? 'background:#e8eeff;' : ''}">${f(lonN, 4)}°</td>` +
+          `<td class="r val">${f(useLon, 4)}°</td>` +
+          `<td>${toDMS(useLon)}</td>` +
+          `<td>${toSign(useLon)}</td>` +
+          `</tr>`;
+      });
+
+      ih('d3-table',
+        `<p style="font-size:0.82rem; color:#888;">` +
+        `判定結果：${diurnalLabel}（$h = ${f(sunAlt,4)}°$）。太字列が採用値。` +
+        `</p>` +
+        `<table class="trace">` +
+        `<thead><tr>` +
+        `<th>ロット名</th>` +
+        `<th style="background:#fff0e0;">昼 黄経</th>` +
+        `<th style="background:#e8eeff;">夜 黄経</th>` +
+        `<th>採用黄経</th>` +
+        `<th>度分秒</th>` +
+        `<th>星座</th>` +
+        `</tr></thead>` +
+        `<tbody>${rows}</tbody>` +
+        `</table>` +
+        `<div class="step-note">` +
+        `伝統的支配星（Ptolemy Tetrabiblos Bk.I Ch.17）による支配星解決：<br>` +
+        `H2（${toDMS(h2Lon)} = ${toSign(h2Lon)}）→ Ruler = <strong>${rulerName(h2Lon)}</strong>（${f(rulerLon(h2Lon),4)}°）<br>` +
+        `H9（${toDMS(h9Lon)} = ${toSign(h9Lon)}）→ Ruler = <strong>${rulerName(h9Lon)}</strong>（${f(rulerLon(h9Lon),4)}°）<br>` +
+        `H12（${toDMS(h12Lon)} = ${toSign(h12Lon)}）→ Ruler = <strong>${rulerName(h12Lon)}</strong>（${f(rulerLon(h12Lon),4)}°）<br>` +
+        `カスプ値（H8 = ${f(h8Lon,4)}°）は「死」ロットの C 値として使用。全カスプは Placidus ハウスシステムに基づく。` +
+        `</div>`
+      );
+
+      document.getElementById('status').textContent = '✓ 計算完了';
+
+      // 動的に追加したコンテンツに KaTeX を再適用
+      // auto-render は defer で読み込むため、module script 完了後に renderMathInElement が
+      // window に公開されているとは限らない。確実に再レンダリングするため少し待つ。
+      const rerender = () => {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true  },
+              { left: '$',  right: '$',  display: false }
+            ],
+            throwOnError: false
+          });
+        }
+      };
+      // すでに利用可能なら即時、そうでなければ auto-render の onload を待つ
+      rerender();
+      setTimeout(rerender, 200);
+
+    } catch (e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

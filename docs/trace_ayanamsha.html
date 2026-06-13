@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculation Trace — アヤナムシャ（E-1〜E-3）</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+
+  <style>
+    body { font-family: sans-serif; max-width: 960px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
+    h1   { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
+    h2   { font-size: 1rem; margin-top: 40px; background: #f0f0f0; padding: 6px 14px; border-left: 4px solid #666; }
+    h2.layerE { background: #f0fff4; border-left-color: #1a8a1a; }
+    h2.algo   { background: #f0f4ff; border-left-color: #3366bb; }
+    h3   { font-size: 0.95rem; margin-top: 28px; border-left: 3px solid #aaa; padding-left: 10px; color: #444; }
+    .step       { border-left: 3px solid #ccc; padding: 8px 16px; margin: 10px 0; }
+    .step-label { font-size: 0.72rem; font-weight: bold; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; text-transform: uppercase; }
+    .step-note  { font-size: 0.78rem; color: #777; margin-top: 6px; line-height: 1.6; }
+    .val  { font-weight: bold; color: #1a56db; }
+    .ok   { color: #1a8a1a; }
+    .err  { color: #c00; }
+    table.trace { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 0.85rem; }
+    table.trace th, table.trace td { border: 1px solid #ddd; padding: 5px 10px; }
+    table.trace th { background: #f5f5f5; font-weight: bold; }
+    table.trace td.r { text-align: right; font-family: monospace; }
+    table.trace td.c { text-align: center; }
+    .nav  { font-size: 0.82rem; margin-bottom: 20px; color: #555; }
+    .nav a { color: #1a56db; }
+    #status { font-size: 0.8rem; margin: 6px 0 20px; }
+    .badge { font-size: 0.72rem; padding: 1px 6px; border-radius: 3px; color: #fff; }
+    .badge-e { background: #1a8a1a; }
+    .note-box { font-size: 0.82rem; color: #1a4a1a; background: #f0fff4; border: 1px solid #90d090; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    .warn-box { font-size: 0.82rem; color: #a05000; background: #fff8ee; border: 1px solid #f0c060; padding: 8px 14px; border-radius: 4px; margin: 10px 0; }
+    .src-box  { font-size: 0.78rem; color: #444; background: #f8f8f8; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; margin: 8px 0; }
+    .formula-box { background: #f4f8ff; border: 1px solid #b8d0f0; border-radius: 4px; padding: 10px 20px; margin: 8px 0; }
+    code { font-family: monospace; background: #f4f4f4; padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
+    .hit  { background: #eaffea; font-weight: bold; }
+    table.cmp th { background: #e8f4e8; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculation Trace — アヤナムシャ（E-1〜E-3）</h1>
+  <div class="nav">
+    <a href="index.html">← index</a> ·
+    <a href="trace_lots.html">← D-1〜4: アラビックパーツ</a> ·
+    <a href="trace_progression.html">F-1〜4: プログレッション →</a>
+  </div>
+  <div id="status">⏳ BSP 読み込み中…</div>
+
+  <!-- ===== 概要 ===== -->
+  <h2 class="layerE"><span class="badge badge-e">LAYER E</span> アヤナムシャとは</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義</div>
+    <p>
+      アヤナムシャ（Ayanamsha / Ayanāṃśa）は、<strong>トロピカル黄道（春分点基準）</strong>と
+      <strong>サイデリアル黄道（恒星基準）</strong>の差分補正値（度）。
+    </p>
+    <div class="formula-box">
+      $$\lambda_\text{sidereal} = \lambda_\text{tropical}^{\text{of-date}} - \text{Ayanamsha}$$
+    </div>
+    <div class="warn-box">
+      ⚠️ <strong>必須：of-date トロピカル黄経を使うこと</strong><br>
+      アヤナムシャは of-date 春分点（歳差込み）を基準として定義される。
+      J2000.0 黄経から引くのは誤り。
+    </div>
+    <div class="src-box">
+      数式構造：アヤナムシャ値 = J2000.0 エポック値 + (J2000.0 からの累積歳差量)<br>
+      出典（定義層）：各流派の一次資料（下記 E-1 参照）<br>
+      出典（歳差計算）：Lieske et al. 1977, A&A 58, 1–16
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-label">② 入力値（全 E セクション共通）</div>
+    <div id="input-summary"></div>
+  </div>
+
+  <!-- ===================================================
+       E-1：Lahiri アヤナムシャ
+       =================================================== -->
+  <h2 class="layerE"><span class="badge badge-e">E-1</span> Lahiri アヤナムシャの算出</h2>
+
+  <div class="step">
+    <div class="step-label">① 定義（一次資料）</div>
+    <div class="formula-box">
+      $$\text{Ayanamsha}_\text{Lahiri}(Y) = A_0 + p_A(T)$$
+      $$A_0 = 23.85°\quad(\text{J2000.0 エポック値})$$
+      $$p_A(T) = \frac{5029.0966\,T + 1.0939\,T^2 - 0.0028\,T^3}{3600}\;[°]$$
+      $$T = \frac{Y - 2000}{100}\quad(\text{J2000.0 からのユリウス世紀数})$$
+    </div>
+    <div class="src-box">
+      出典（基準値 $A_0 = 23.85°$）：インド暦改革委員会報告書（1955年）/ Calendar Reform Committee。
+      議長：Meghnad Saha 教授、幹事：N.C. Lahiri。ゼロ点：285 A.D.（恒星スピカが黄経0°の年）。
+      インド政府採用：1953年。政令公布：1956年3月21日。<br>
+      出典（歳差多項式 $p_A$）：Lieske, J.H. et al.,
+      "Expressions for the Precession Quantities Based upon the IAU (1976) System of Astronomical Constants",
+      A&amp;A 58, 1–16 (1977).　係数：$5029.0966''/T,\;1.0939''/T^2,\;-0.0028''/T^3$
+    </div>
+  </div>
+
+  <h3>Step E1-1 — T（ユリウス世紀数）の導出</h3>
+  <div id="e1-T"></div>
+
+  <h3>Step E1-2 — 歳差多項式の展開</h3>
+  <div class="step">
+    <div class="step-label">Lieske 1977 三次多項式</div>
+    <div class="formula-box">
+      $$p_A(\text{arcsec}) = 5029.0966\,T + 1.0939\,T^2 - 0.0028\,T^3$$
+    </div>
+    <div class="step-note">
+      線形近似（$50.2564''/\text{年} \times \Delta t$）との誤差目安：±100年スパンで &lt; 0.001°、±1000年で ≈ 0.01°。<br>
+      近現代（±50年）では線形近似で十分だが、古代インド時代（BC1000年以前）では三次項が必要。
+    </div>
+  </div>
+  <div id="e1-poly"></div>
+
+  <h3>Step E1-3 — アヤナムシャ値</h3>
+  <div id="e1-result"></div>
+
+  <!-- ===================================================
+       E-2：トロピカル → サイデリアル変換
+       =================================================== -->
+  <h2 class="layerE"><span class="badge badge-e">E-2</span> トロピカル → サイデリアル変換</h2>
+
+  <div class="step">
+    <div class="step-label">① 変換式</div>
+    <div class="formula-box">
+      $$\lambda_\text{sidereal} = \operatorname{norm360}\!\bigl(\lambda_\text{tropical}^{\text{of-date}} - \text{Ayanamsha}_\text{Lahiri}\bigr)$$
+    </div>
+    <div class="step-note">
+      $\lambda_\text{tropical}^{\text{of-date}}$：BSP + 光行時補正 + of-date 歳差変換後の視位置黄経（Layer A 出力）。<br>
+      アヤナムシャを引いた後、$\operatorname{norm360}$ で 0°〜360° に正規化する。
+    </div>
+  </div>
+
+  <h3>Step E2-1 — 入力値（各天体の of-date トロピカル黄経）</h3>
+  <div id="e2-tropical"></div>
+
+  <h3>Step E2-2 — サイデリアル黄経一覧</h3>
+  <div id="e2-sidereal"></div>
+
+  <!-- ===================================================
+       E-3：複数アヤナムシャ比較
+       =================================================== -->
+  <h2 class="layerE"><span class="badge badge-e">E-3</span> 複数アヤナムシャの比較トレース</h2>
+
+  <div class="step">
+    <div class="step-label">① 各定義の構造比較</div>
+    <table class="trace cmp">
+      <thead>
+        <tr>
+          <th>流派</th>
+          <th>J2000.0 基準値</th>
+          <th>歳差モデル</th>
+          <th>ゼロ点の定義</th>
+          <th>出典</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Lahiri</strong>（インド政府公式）</td>
+          <td class="r">23.8500°</td>
+          <td>Lieske 1977 三次多項式</td>
+          <td>285 A.D.（スピカ＝黄経0°）</td>
+          <td>インド暦改革委員会（1955年）</td>
+        </tr>
+        <tr>
+          <td><strong>Raman</strong></td>
+          <td class="r">23.6500°（= Lahiri − 0.2°）</td>
+          <td>Lieske 1977（Lahiri と同じ）</td>
+          <td>Lahiri ゼロ点から 0.2° 調整</td>
+          <td>B.V. Raman の著作群</td>
+        </tr>
+        <tr>
+          <td><strong>Krishnamurti（KP）</strong></td>
+          <td class="r">24.5500°（= Lahiri + 0.7°）</td>
+          <td>Lieske 1977（Lahiri と同じ）</td>
+          <td>Lahiri ゼロ点から 0.7° 調整</td>
+          <td>K.S. Krishnamurti の著作群</td>
+        </tr>
+        <tr>
+          <td><strong>Fagan-Bradley</strong>（西洋サイデリアル）</td>
+          <td class="r">24.0420°</td>
+          <td>線形近似（50.2388"/年）</td>
+          <td>263 A.D.（スピカ＝天秤座0°）</td>
+          <td>C. Fagan "Zodiacs Old and New" (1950)</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="step-note">
+      Lahiri / Raman / Krishnamurti は同じ Lieske 1977 歳差多項式を共有し、J2000.0 基準値のみ異なる。<br>
+      Fagan-Bradley のみ線形歳差（速度一定）を用い、ゼロ点の定義もスピカの星座が異なる。
+    </div>
+  </div>
+
+  <h3>Step E3-1 — 各流派のアヤナムシャ計算値（2026年）</h3>
+  <div id="e3-values"></div>
+
+  <h3>Step E3-2 — 太陽黄経への影響（流派別比較）</h3>
+  <div id="e3-sun"></div>
+
+  <h3>Step E3-3 — 全天体のサイデリアル黄経比較表</h3>
+  <div id="e3-all"></div>
+
+  <!-- ===== スクリプト ===== -->
+  <script type="module">
+    import { loadBsp, parseBsp }
+      from './src/core/bsp-reader.js';
+    import { icrsToEcliptic, normAngle,
+             applyAberration, applyLightDeflection,
+             calculateMcAsc }
+      from './src/astro/coordinates.js';
+    import { dateToJd, jdUtcToTdb }
+      from './src/core/timescale.js';
+    import { calculateAyanamsha, calculatePrecession,
+             _lieskePrecessionArcsec }
+      from './src/astro/precession.js';
+    import { getParams } from './params.js';
+
+    // ── ユーティリティ ────────────────────────────────────────────
+    const f   = (x, d = 6) => Number(x).toFixed(d);
+    const ih  = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+    const SIGNS = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
+    const C_KM_PER_DAY = 299792.458 * 86400;
+
+    function toSign(deg) {
+      const n = normAngle(deg);
+      const si = Math.floor(n / 30);
+      const rem = n - si * 30;
+      const d = Math.floor(rem);
+      const m = Math.floor((rem - d) * 60);
+      const s = Math.round(((rem - d) * 60 - m) * 60);
+      return `${SIGNS[si]}座 ${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    function toDMS(deg) {
+      const n = normAngle(deg);
+      const d = Math.floor(n);
+      const m = Math.floor((n - d) * 60);
+      const s = Math.round(((n - d) * 60 - m) * 60);
+      return `${d}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"`;
+    }
+
+    // ── 入力値 ─────────────────────────────────────────────────
+    const { Y, Mo, D, hr, mn, sc, LAT, LON, locationName } = getParams();
+    const _pad = n => String(n).padStart(2,'0');
+    const _utcStr = `${Y}-${_pad(Mo)}-${_pad(D)} ${_pad(hr)}:${_pad(mn)}:${_pad(sc)}`;
+    const _jstDate = new Date(Date.UTC(Y,Mo-1,D,hr,mn,sc) + 9*3600_000);
+    const _jp = n => String(n).padStart(2,'0');
+    const _jstStr = `${_jstDate.getUTCFullYear()}-${_jp(_jstDate.getUTCMonth()+1)}-${_jp(_jstDate.getUTCDate())} ${_jp(_jstDate.getUTCHours())}:${_jp(_jstDate.getUTCMinutes())}:00 JST`;
+    const _locStr = locationName || `${LAT.toFixed(4)}°N, ${LON.toFixed(4)}°E`;
+
+    // 小数年（アヤナムシャ計算用）
+    const yearFrac = Y + ((Mo - 1) * 30.44 + D + hr / 24) / 365.25;
+
+    const PLANETS = [
+      { naif: 10,  name: '太陽 ☉', sym: 'Sun'     },
+      { naif: 301, name: '月 ☽',   sym: 'Moon'    },
+      { naif: 1,   name: '水星 ☿', sym: 'Mercury' },
+      { naif: 2,   name: '金星 ♀', sym: 'Venus'   },
+      { naif: 4,   name: '火星 ♂', sym: 'Mars'    },
+      { naif: 5,   name: '木星 ♃', sym: 'Jupiter' },
+      { naif: 6,   name: '土星 ♄', sym: 'Saturn'  },
+    ];
+
+    try {
+      // ── BSP 読み込み ──────────────────────────────────────────
+      const buf = await loadBsp('./data/catalogs/de440s.bsp');
+      const bsp = parseBsp(buf);
+
+      // ── 時刻系変換 ──────────────────────────────────────────
+      const jdUtc = dateToJd(Y, Mo, D, hr, mn, sc);
+      const jdTdb = jdUtcToTdb(jdUtc);
+
+      // ── 地球速度・太陽位置ベクトル ───────────────────────────
+      const earthSsb = bsp.computePosition(399, 0, jdTdb);
+      const sunSsb   = bsp.computePosition(10,  0, jdTdb);
+      const sunVecX  = sunSsb[0] - earthSsb[0];
+      const sunVecY  = sunSsb[1] - earthSsb[1];
+      const sunVecZ  = sunSsb[2] - earthSsb[2];
+
+      const DT = 0.5 / 86400;
+      const eP = bsp.computePosition(399, 0, jdTdb + DT);
+      const eM = bsp.computePosition(399, 0, jdTdb - DT);
+      const vx = (eP[0] - eM[0]) / (2 * DT);
+      const vy = (eP[1] - eM[1]) / (2 * DT);
+      const vz = (eP[2] - eM[2]) / (2 * DT);
+
+      // ── 各天体の of-date トロピカル黄経 ──────────────────────
+      const planetData = PLANETS.map(({ naif, name, sym }) => {
+        const geoPos  = bsp.computePosition(naif, 399, jdTdb);
+        const geoDist = Math.sqrt(geoPos[0]**2 + geoPos[1]**2 + geoPos[2]**2);
+        const tau     = geoDist / C_KM_PER_DAY;
+
+        const targetSsb = bsp.computePosition(naif, 0, jdTdb - tau);
+        let ax = targetSsb[0] - earthSsb[0];
+        let ay = targetSsb[1] - earthSsb[1];
+        let az = targetSsb[2] - earthSsb[2];
+
+        if (naif !== 10) {
+          const ld = applyLightDeflection(ax, ay, az, sunVecX, sunVecY, sunVecZ);
+          ax = ld.x; ay = ld.y; az = ld.z;
+        }
+        const ab = applyAberration(ax, ay, az, vx, vy, vz);
+        ax = ab.x; ay = ab.y; az = ab.z;
+
+        const ecl = icrsToEcliptic(ax, ay, az, jdTdb);
+        return { naif, name, sym, lon: ecl.lon };
+      });
+
+      // ── 入力値サマリー ─────────────────────────────────────
+      ih('input-summary',
+        `<table class="trace">` +
+        `<tr><th>項目</th><th>値</th></tr>` +
+        `<tr><td>日時（UTC）</td><td class="r">${_utcStr}</td></tr>` +
+        `<tr><td>日時（JST）</td><td class="r">${_jstStr}</td></tr>` +
+        `<tr><td>JD（UTC）</td><td class="r">${f(jdUtc, 9)}</td></tr>` +
+        `<tr><td>JD（TDB）</td><td class="r">${f(jdTdb, 9)}</td></tr>` +
+        `<tr><td>小数年 $Y$</td><td class="r">${f(yearFrac, 6)}</td></tr>` +
+        `<tr><td>観測地</td><td class="r">東京 — 北緯 ${LAT}°、東経 ${LON}°</td></tr>` +
+        `</table>`
+      );
+
+      // ── E-1: Lahiri アヤナムシャ計算 ──────────────────────
+      const lahiri = calculateAyanamsha('lahiri', yearFrac);
+      const ayaLahiri = lahiri.offsetDeg;
+
+      // T の計算
+      const T_aya = (yearFrac - 2000) / 100;
+      const T2 = T_aya ** 2;
+      const T3 = T_aya ** 3;
+
+      // Step E1-1: T の導出
+      ih('e1-T',
+        `<div class="step"><div class="step-label">代入</div>` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>$Y$（小数年）</td><td></td><td class="r">${f(yearFrac, 6)}</td></tr>` +
+        `<tr><td>$T = (Y - 2000) / 100$</td><td>$(${f(yearFrac,4)} - 2000) / 100$</td><td class="r val">${f(T_aya, 8)}</td></tr>` +
+        `<tr><td>$T^2$</td><td></td><td class="r">${f(T2, 10)}</td></tr>` +
+        `<tr><td>$T^3$</td><td></td><td class="r">${f(T3, 12)}</td></tr>` +
+        `</table></div>`
+      );
+
+      // Step E1-2: 歳差多項式の展開
+      const term1 = 5029.0966 * T_aya;
+      const term2 = 1.0939    * T2;
+      const term3 = -0.0028   * T3;
+      const pA_arcsec = term1 + term2 + term3;
+      const pA_deg    = pA_arcsec / 3600;
+
+      // J2000.0 からの歳差量を precession.js で確認
+      const precDeg = calculatePrecession(2000, yearFrac);
+
+      ih('e1-poly',
+        `<div class="step"><div class="step-label">代入（$T = ${f(T_aya, 6)}$）</div>` +
+        `<table class="trace">` +
+        `<tr><th>項</th><th>式</th><th>秒角値</th></tr>` +
+        `<tr><td>第1項 $5029.0966\,T$</td><td>$5029.0966 \\times ${f(T_aya,6)}$</td><td class="r">${f(term1, 6)}"</td></tr>` +
+        `<tr><td>第2項 $1.0939\,T^2$</td><td>$1.0939 \\times ${f(T2,8)}$</td><td class="r">${f(term2, 6)}"</td></tr>` +
+        `<tr><td>第3項 $-0.0028\,T^3$</td><td>$-0.0028 \\times ${f(T3,10)}$</td><td class="r">${f(term3, 6)}"</td></tr>` +
+        `<tr class="hit"><td>合計 $p_A$</td><td></td><td class="r">${f(pA_arcsec, 6)}"</td></tr>` +
+        `<tr><td>度換算 $p_A / 3600$</td><td></td><td class="r val">${f(pA_deg, 8)}°</td></tr>` +
+        `</table>` +
+        `<div class="step-note">` +
+        `照合：<code>calculatePrecession(2000, ${f(yearFrac,4)})</code> = ${f(precDeg, 8)}° ` +
+        `（差 = ${f(Math.abs(pA_deg - precDeg) * 3600, 4)}"）` +
+        `</div></div>`
+      );
+
+      // Step E1-3: アヤナムシャ値
+      const A0 = 23.85;
+      ih('e1-result',
+        `<div class="step">` +
+        `<table class="trace">` +
+        `<tr><th>ステップ</th><th>式</th><th>値</th></tr>` +
+        `<tr><td>J2000.0 基準値 $A_0$</td><td></td><td class="r">${f(A0, 4)}°</td></tr>` +
+        `<tr><td>累積歳差 $p_A$</td><td></td><td class="r">${f(pA_deg, 8)}°</td></tr>` +
+        `<tr class="hit"><td><strong>Lahiri アヤナムシャ</strong></td>` +
+        `<td>$A_0 + p_A = ${f(A0,4)} + ${f(pA_deg,6)}$</td>` +
+        `<td class="r val">${f(ayaLahiri, 8)}°</td></tr>` +
+        `<tr><td>度分秒</td><td></td><td class="r">${toDMS(ayaLahiri)}</td></tr>` +
+        `</table></div>`
+      );
+
+      // ── E-2: トロピカル → サイデリアル変換 ───────────────────
+
+      // Step E2-1: トロピカル黄経一覧
+      ih('e2-tropical',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>トロピカル黄経（of-date）</th><th>度分秒</th><th>星座</th></tr>` +
+        planetData.map(p =>
+          `<tr><td>${p.name}</td>` +
+          `<td class="r val">${f(p.lon, 6)}°</td>` +
+          `<td class="r">${toDMS(p.lon)}</td>` +
+          `<td>${toSign(p.lon)}</td></tr>`
+        ).join('') +
+        `</table>` +
+        `<div class="step-note">光行時・光行差・歳差補正済みの視位置。Layer A の出力値。</div>`
+      );
+
+      // Step E2-2: サイデリアル変換
+      ih('e2-sidereal',
+        `<div class="step"><div class="step-label">Lahiri アヤナムシャ = ${f(ayaLahiri, 6)}° を各天体から減算</div>` +
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>トロピカル</th><th>− アヤナムシャ</th><th>サイデリアル黄経</th><th>度分秒</th><th>星座（サイデリアル）</th></tr>` +
+        planetData.map(p => {
+          const sid = normAngle(p.lon - ayaLahiri);
+          return `<tr><td>${p.name}</td>` +
+            `<td class="r">${f(p.lon, 4)}°</td>` +
+            `<td class="r">${f(ayaLahiri, 4)}°</td>` +
+            `<td class="r val">${f(sid, 6)}°</td>` +
+            `<td class="r">${toDMS(sid)}</td>` +
+            `<td>${toSign(sid)}</td></tr>`;
+        }).join('') +
+        `</table></div>`
+      );
+
+      // ── E-3: 複数アヤナムシャ比較 ────────────────────────────
+      const types = [
+        { key: 'lahiri',        label: 'Lahiri'        },
+        { key: 'raman',         label: 'Raman'         },
+        { key: 'krishnamurti',  label: 'Krishnamurti'  },
+        { key: 'fagan_bradley', label: 'Fagan-Bradley' },
+      ];
+      const ayas = types.map(t => ({
+        ...t,
+        val: calculateAyanamsha(t.key, yearFrac).offsetDeg,
+      }));
+
+      // Step E3-1: 各流派の計算値
+      ih('e3-values',
+        `<table class="trace">` +
+        `<tr><th>流派</th><th>アヤナムシャ（度）</th><th>度分秒</th>` +
+        `<th>Lahiri との差（"）</th></tr>` +
+        ayas.map(a => {
+          const diff = (a.val - ayaLahiri) * 3600;
+          return `<tr${a.key === 'lahiri' ? ' class="hit"' : ''}>` +
+            `<td><strong>${a.label}</strong></td>` +
+            `<td class="r val">${f(a.val, 6)}°</td>` +
+            `<td class="r">${toDMS(a.val)}</td>` +
+            `<td class="r">${a.key === 'lahiri' ? '—' : (diff >= 0 ? '+' : '') + f(diff, 1) + '"'}</td></tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">` +
+        `Lahiri / Raman / Krishnamurti の差は定義上の固定値（0.2° / 0.7°）。` +
+        `Fagan-Bradley との差は歳差モデル（線形 vs 三次）と基準値の両方が異なるため、時代によって変動する。` +
+        `</div>`
+      );
+
+      // Step E3-2: 太陽への影響
+      const sunLon = planetData[0].lon;
+      ih('e3-sun',
+        `<div class="step"><div class="step-label">太陽 トロピカル黄経 = ${f(sunLon, 6)}°</div>` +
+        `<table class="trace">` +
+        `<tr><th>流派</th><th>アヤナムシャ</th><th>太陽サイデリアル黄経</th><th>度分秒</th><th>星座</th></tr>` +
+        ayas.map(a => {
+          const sid = normAngle(sunLon - a.val);
+          return `<tr${a.key === 'lahiri' ? ' class="hit"' : ''}>` +
+            `<td>${a.label}</td>` +
+            `<td class="r">${f(a.val, 4)}°</td>` +
+            `<td class="r val">${f(sid, 6)}°</td>` +
+            `<td class="r">${toDMS(sid)}</td>` +
+            `<td>${toSign(sid)}</td></tr>`;
+        }).join('') +
+        `</table></div>`
+      );
+
+      // Step E3-3: 全天体比較表
+      const headerCols = ayas.map(a => `<th>${a.label}</th>`).join('');
+      ih('e3-all',
+        `<table class="trace">` +
+        `<tr><th>天体</th><th>トロピカル</th>${headerCols}</tr>` +
+        planetData.map(p => {
+          const sidCols = ayas.map(a => {
+            const sid = normAngle(p.lon - a.val);
+            return `<td class="r">${f(sid, 4)}°<br><small style="color:#888;">${toSign(sid)}</small></td>`;
+          }).join('');
+          return `<tr><td>${p.name}</td>` +
+            `<td class="r">${f(p.lon, 4)}°<br><small style="color:#888;">${toSign(p.lon)}</small></td>` +
+            `${sidCols}</tr>`;
+        }).join('') +
+        `</table>` +
+        `<div class="step-note">` +
+        `全列とも of-date トロピカル黄経から各アヤナムシャを引いた値。<br>` +
+        `Lahiri / Raman / Krishnamurti の星座は最大 1 星座差が生じる場合がある（0.2°〜0.7° ≈ 12'〜42' の差）。` +
+        `</div>`
+      );
+
+      document.getElementById('status').textContent = '✓ 計算完了';
+
+      // 動的コンテンツに KaTeX を再適用
+      const rerender = () => {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true  },
+              { left: '$',  right: '$',  display: false }
+            ],
+            throwOnError: false
+          });
+        }
+      };
+      rerender();
+      setTimeout(rerender, 200);
+
+    } catch (e) {
+      document.getElementById('status').textContent = '⚠ エラー: ' + e.message;
+      console.error(e);
+    }
+  </script>
+
+</body>
+</html>

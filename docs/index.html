@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🍎 りんご力学 for Astrocalc 🧮</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      max-width: 760px;
+      margin: 60px auto;
+      padding: 0 24px;
+      line-height: 1.8;
+      color: #1a1a1a;
+      background: #fafafa;
+    }
+    header { margin-bottom: 48px; }
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+      color: #111;
+    }
+    .subtitle {
+      font-size: 0.82rem;
+      color: #888;
+      margin: 0;
+    }
+    .meta {
+      font-size: 0.75rem;
+      color: #aaa;
+      margin-top: 4px;
+    }
+
+    /* レイヤーグループ */
+    .layer {
+      margin-bottom: 36px;
+    }
+    .layer-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1.5px solid #e0e0e0;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .layer-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 3px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .badge-a { background: #2c5282; }
+    .badge-b { background: #276749; }
+    .badge-c { background: #744210; }
+    .badge-d { background: #c06020; }
+    .badge-e { background: #1a8a1a; }
+    .badge-f { background: #7030a0; }
+
+    .layer-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #333;
+      margin: 0;
+    }
+
+    /* エントリー */
+    .entries { list-style: none; padding: 0; margin: 0; }
+    .entry {
+      display: flex;
+      align-items: baseline;
+      gap: 0;
+      padding: 5px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .entry:last-child { border-bottom: none; }
+    .entry-num {
+      font-size: 0.7rem;
+      color: #bbb;
+      width: 36px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .entry-link {
+      font-size: 0.88rem;
+      color: #1a56db;
+      text-decoration: none;
+      font-weight: 500;
+      flex: 1;
+    }
+    .entry-link:hover { text-decoration: underline; }
+    .entry-desc {
+      font-size: 0.78rem;
+      color: #777;
+      margin-left: 8px;
+    }
+    .entry-sub {
+      font-size: 0.72rem;
+      color: #aaa;
+      margin-left: 4px;
+    }
+    .tag {
+      font-size: 0.62rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-left: 6px;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    .tag-boundary { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+    .tag-note { background: #e8f4e8; color: #1a6a1a; border: 1px solid #8bc48b; }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 16px;
+      border-top: 1px solid #e0e0e0;
+      font-size: 0.72rem;
+      color: #aaa;
+      line-height: 1.6;
+    }
+    .stack-note {
+      font-size: 0.75rem;
+      color: #999;
+      background: #f5f5f5;
+      border-radius: 6px;
+      padding: 10px 16px;
+      margin-top: 20px;
+    }
+    .stack-note code {
+      font-family: monospace;
+      background: #eee;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 0.9em;
+    }
+
+    /* ── 入力フォーム ───────────────────────────────── */
+    .params-card {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 36px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .params-card h2 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #888;
+      margin: 0 0 16px;
+    }
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .param-label {
+      font-size: 0.78rem;
+      color: #666;
+      width: 110px;
+      flex-shrink: 0;
+    }
+    .param-input {
+      font-size: 0.84rem;
+      padding: 5px 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      background: #fafafa;
+      color: #1a1a1a;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .param-input:focus { border-color: #4a90d9; background: #fff; }
+    input[type="datetime-local"].param-input { width: 200px; }
+    input[type="text"].param-input  { flex: 1; min-width: 160px; }
+    input[type="number"].param-input { width: 100px; }
+    .param-btn {
+      font-size: 0.78rem;
+      padding: 5px 14px;
+      border: 1px solid #aaa;
+      border-radius: 5px;
+      background: #f5f5f5;
+      cursor: pointer;
+      color: #333;
+      font-family: inherit;
+      transition: background .12s;
+      white-space: nowrap;
+    }
+    .param-btn:hover { background: #e8e8e8; }
+    .param-btn.primary {
+      background: #1a56db;
+      border-color: #1a56db;
+      color: #fff;
+    }
+    .param-btn.primary:hover { background: #1447bb; }
+    .geocode-result {
+      font-size: 0.75rem;
+      color: #777;
+      margin-top: 2px;
+      padding-left: 122px;
+    }
+    .params-saved {
+      font-size: 0.72rem;
+      color: #388e3c;
+      margin-top: 10px;
+      display: none;
+    }
+    .utc-preview {
+      font-size: 0.72rem;
+      color: #aaa;
+      padding-left: 122px;
+      margin-top: -6px;
+      margin-bottom: 4px;
+      font-family: monospace;
+    }
+
+    /* ── トレース JSON ダウンロード ─────────────────────── */
+    .download-card {
+      background: #f0f4ff;
+      border: 1px solid #c5d5f7;
+      border-radius: 10px;
+      padding: 18px 24px;
+      margin-bottom: 36px;
+    }
+    .download-card h2 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #3a5bbf;
+      margin: 0 0 10px;
+    }
+    .download-desc {
+      font-size: 0.78rem;
+      color: #555;
+      margin-bottom: 14px;
+      line-height: 1.6;
+    }
+    .download-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .age-label { font-size: 0.78rem; color: #555; }
+    input#p-age {
+      font-size: 0.84rem;
+      padding: 5px 8px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      width: 70px;
+      font-family: inherit;
+    }
+    #dl-btn {
+      font-size: 0.84rem;
+      padding: 7px 20px;
+      background: #1a56db;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      transition: background .12s;
+    }
+    #dl-btn:hover:not(:disabled) { background: #1447bb; }
+    #dl-btn:disabled { background: #aaa; cursor: not-allowed; }
+    #dl-status {
+      font-size: 0.76rem;
+      color: #555;
+      font-family: monospace;
+      flex: 1;
+    }
+    #dl-status.ok  { color: #1a7a3a; }
+    #dl-status.err { color: #c00; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍎 りんご力学 for Astrocalc 🧮</h1>
+    <p class="subtitle">Calculation Trace Viewer — 球面三角法から占星術計算まで、全ステップを展開する</p>
+    <p class="meta">Stella-JS + JPL DE440s BSP · KaTeX · ブラウザ内完結</p>
+  </header>
+
+  <!-- ── 計算パラメータ入力 ──────────────────────────────────── -->
+  <div class="params-card">
+    <h2>計算パラメータ</h2>
+
+    <!-- 日時（JST） -->
+    <div class="param-row">
+      <span class="param-label">日時（JST）</span>
+      <input type="datetime-local" id="p-jst" class="param-input" step="60">
+      <button class="param-btn" id="p-now-btn">現在時刻</button>
+    </div>
+    <div class="utc-preview" id="p-utc-preview">UTC：—</div>
+
+    <!-- 場所 -->
+    <div class="param-row">
+      <span class="param-label">場所</span>
+      <input type="text" id="p-address" class="param-input" placeholder="例：東京、Paris、New York">
+      <button class="param-btn" id="p-geocode-btn">検索</button>
+    </div>
+    <div class="geocode-result" id="p-geocode-result"></div>
+
+    <!-- 緯度・経度 -->
+    <div class="param-row" style="margin-top:6px;">
+      <span class="param-label">緯度 / 経度</span>
+      <input type="number" id="p-lat" class="param-input" step="0.0001" placeholder="35.6895">
+      <span style="font-size:.78rem;color:#aaa;">°N</span>
+      <input type="number" id="p-lon" class="param-input" step="0.0001" placeholder="139.6917">
+      <span style="font-size:.78rem;color:#aaa;">°E</span>
+    </div>
+
+    <!-- 保存ボタン -->
+    <div class="param-row" style="margin-top:12px; margin-bottom:0;">
+      <span class="param-label"></span>
+      <button class="param-btn primary" id="p-save-btn">保存してトレースに反映</button>
+      <span class="params-saved" id="p-saved-msg">✓ 保存しました。各トレースページを開くと反映されます。</span>
+    </div>
+  </div>
+
+  <!-- ── トレース JSON ダウンロード ────────────────────────────────── -->
+  <div class="download-card">
+    <h2>トレース JSON をダウンロード</h2>
+    <p class="download-desc">
+      上の「計算パラメータ」を保存した後、このボタンをクリックすると
+      Layer A〜F の全計算過程を JSON ファイルとしてダウンロードできます。<br>
+      計算はページ内で完結します（サーバー通信なし）。BSP 読み込みに数秒かかります。
+    </p>
+    <div class="download-row">
+      <span class="age-label">進行年数（Layer F）</span>
+      <input type="number" id="p-age" value="30" min="1" max="120" step="1">
+      <span class="age-label">年</span>
+      <button id="dl-btn">▶ 全層計算 &amp; JSON ダウンロード</button>
+      <span id="dl-status"></span>
+    </div>
+  </div>
+
+  <!-- Layer A -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-a">Layer A</span>
+      <span class="layer-title">惑星位置計算</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">A</span>
+        <a class="entry-link" href="layer_a.html">惑星位置計算</a>
+        <span class="entry-desc">BSP 読込 · 光行時補正 · 光偏差 · 年周光行差 · of-date 歳差</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Layer B -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-b">Layer B</span>
+      <span class="layer-title">ハウス計算</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">B-1〜4</span>
+        <a class="entry-link" href="trace_angles.html">RAMC · ε · MC · ASC</a>
+        <span class="entry-desc">全ハウスシステム共通の前提値</span>
+      </li>
+      <li class="entry">
+        <span class="entry-num">B-5</span>
+        <a class="entry-link" href="trace_placidus_cusps.html">Placidus 中間カスプ</a>
+        <span class="entry-desc">半弧法による H2・H3・H11・H12 の導出</span>
+      </li>
+      <li class="entry">
+        <span class="entry-num">B-6</span>
+        <a class="entry-link" href="trace_placidus_highlat.html">Placidus 高緯度破綻</a>
+        <span class="entry-desc">|tan δ · tan φ| &gt; 1 で arccos が定義域外になる条件
+          <span class="tag tag-boundary">境界</span></span>
+      </li>
+      <li class="entry">
+        <span class="entry-num">B-7</span>
+        <a class="entry-link" href="trace_campanus.html">Campanus</a>
+        <span class="entry-desc">一次卯酉圏の等分 → 黄道との交点</span>
+      </li>
+      <li class="entry">
+        <span class="entry-num">B-8</span>
+        <a class="entry-link" href="trace_regiomontanus.html">Regiomontanus</a>
+        <span class="entry-desc">天の赤道の等分 → 黄道との交点</span>
+      </li>
+      <li class="entry">
+        <span class="entry-num">B-9・10</span>
+        <a class="entry-link" href="trace_equal_wholesign.html">Equal House · Whole Sign</a>
+        <span class="entry-desc">ASC 起点の均等分割 / 星座単位の割り当て</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Layer C -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-c">Layer C</span>
+      <span class="layer-title">ハウス帰属</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">C-1</span>
+        <a class="entry-link" href="trace_house_placement.html">天体のハウス帰属</a>
+        <span class="entry-desc">黄経 → ハウス番号の判定（Layer A + B の出力を使用）</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Layer D -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-d">Layer D</span>
+      <span class="layer-title">アラビックパーツ・ロット</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">D-1〜4</span>
+        <a class="entry-link" href="trace_lots.html">アラビックパーツ・昼夜判定</a>
+        <span class="entry-desc">
+          フォーチュン · スピリット · 16 ロット · h = 0° 境界条件
+          <span class="tag tag-boundary">境界</span>
+        </span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Layer E -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-e">Layer E</span>
+      <span class="layer-title">アヤナムシャ（サイデリアル補正）</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">E-1〜3</span>
+        <a class="entry-link" href="trace_ayanamsha.html">Lahiri アヤナムシャ · 変換 · 4 流派比較</a>
+        <span class="entry-desc">Lahiri / Raman / Krishnamurti / Fagan-Bradley</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Layer F -->
+  <div class="layer">
+    <div class="layer-header">
+      <span class="layer-badge badge-f">Layer F</span>
+      <span class="layer-title">プログレッション・ディレクション</span>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry-num">F-1〜4</span>
+        <a class="entry-link" href="trace_progression.html">セカンダリー · ソーラーアーク · プライマリー · 比較</a>
+        <span class="entry-desc">
+          1日=1年 · Solar Arc · OA/AD 球面計算 · 周極条件
+          <span class="tag tag-boundary">境界</span>
+        </span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="stack-note">
+    <strong>技術スタック：</strong>
+    <code>Stella-JS</code>（BSP reader · coordinates · precession · houses）·
+    <code>JPL DE440s</code>（BSP エフェメリス）·
+    <code>KaTeX 0.16</code>（数式レンダリング）·
+    静的 HTML — GitHub Pages / ブラウザ内完結（開発時はローカルサーバーが必要）
+  </div>
+
+  <footer>
+    一次資料：Meeus "Astronomical Algorithms" · Ptolemy "Tetrabiblos" · Al-Biruni §483–539 ·
+    Gansten "Primary Directions" · Lieske et al. 1977 · IAU 決議<br>
+    照合基準：JPL Horizons（天体位置）· Skyfield / JPL DE440s 直結（MC・ASC）<br>
+    <a href="changelog.html"  style="color:#1a56db; text-decoration:none;">更新履歴</a> ·
+    <a href="references.html" style="color:#1a56db; text-decoration:none;">出典・参考文献</a>
+  </footer>
+
+  <script type="module">
+    import { DEFAULT, loadParams, saveParams, jstStringToUtc } from './params.js';
+    import { calcAll } from './calc-all.js';
+
+    // ── DOM 参照 ──────────────────────────────────────────────
+    const jstEl     = document.getElementById('p-jst');
+    const utcPrev   = document.getElementById('p-utc-preview');
+    const addrEl    = document.getElementById('p-address');
+    const latEl     = document.getElementById('p-lat');
+    const lonEl     = document.getElementById('p-lon');
+    const geoBtn    = document.getElementById('p-geocode-btn');
+    const geoResult = document.getElementById('p-geocode-result');
+    const nowBtn    = document.getElementById('p-now-btn');
+    const saveBtn   = document.getElementById('p-save-btn');
+    const savedMsg  = document.getElementById('p-saved-msg');
+
+    // ── 初期値のロード ────────────────────────────────────────
+    const stored = loadParams() ?? DEFAULT;
+    jstEl.value = stored.jstStr ?? DEFAULT.jstStr;
+    latEl.value = stored.lat;
+    lonEl.value = stored.lon;
+    addrEl.value = stored.locationName ?? '';
+    updateUtcPreview(jstEl.value);
+
+    // ── UTC プレビュー更新 ────────────────────────────────────
+    function updateUtcPreview(jstStr) {
+      if (!jstStr) { utcPrev.textContent = 'UTC：—'; return; }
+      try {
+        const u = jstStringToUtc(jstStr);
+        utcPrev.textContent =
+          `UTC：${u.utcY}-${String(u.utcMo).padStart(2,'0')}-${String(u.utcD).padStart(2,'0')}` +
+          ` ${String(u.utcHr).padStart(2,'0')}:${String(u.utcMn).padStart(2,'0')}:00`;
+      } catch { utcPrev.textContent = 'UTC：変換エラー'; }
+    }
+
+    jstEl.addEventListener('input', () => updateUtcPreview(jstEl.value));
+
+    // ── 現在時刻ボタン ────────────────────────────────────────
+    nowBtn.addEventListener('click', () => {
+      const now = new Date();
+      // datetime-local は "YYYY-MM-DDTHH:MM" 形式（ローカル時刻）
+      const pad = n => String(n).padStart(2, '0');
+      jstEl.value =
+        `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}` +
+        `T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      updateUtcPreview(jstEl.value);
+    });
+
+    // ── Nominatim 地名検索 ────────────────────────────────────
+    geoBtn.addEventListener('click', async () => {
+      const query = addrEl.value.trim();
+      if (!query) { geoResult.textContent = '場所名を入力してください。'; return; }
+      geoResult.textContent = '検索中…';
+      try {
+        const url = 'https://nominatim.openstreetmap.org/search?' +
+          new URLSearchParams({ q: query, format: 'json', limit: '3', 'accept-language': 'ja' });
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'Stella-CalcTrace/1.0 (astronomical trace viewer)' },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.length) {
+          geoResult.textContent = '見つかりませんでした。別の表記で再検索してください。';
+          return;
+        }
+        const { lat, lon, display_name } = data[0];
+        latEl.value = parseFloat(lat).toFixed(4);
+        lonEl.value = parseFloat(lon).toFixed(4);
+        const shortName = display_name.split(',').slice(0, 3).join(', ');
+        geoResult.innerHTML =
+          `✓ ${shortName} <span style="color:#bbb;">— © OpenStreetMap contributors</span>`;
+      } catch (e) {
+        geoResult.textContent = `検索エラー: ${e.message}`;
+      }
+    });
+
+    // Enter キーでも検索できるように
+    addrEl.addEventListener('keydown', e => { if (e.key === 'Enter') geoBtn.click(); });
+
+    // ── 保存 ─────────────────────────────────────────────────
+    saveBtn.addEventListener('click', () => {
+      const jstStr = jstEl.value;
+      if (!jstStr) { alert('日時を入力してください。'); return; }
+      const utc = jstStringToUtc(jstStr);
+      const lat = parseFloat(latEl.value);
+      const lon = parseFloat(lonEl.value);
+      if (isNaN(lat) || isNaN(lon)) { alert('緯度・経度を正しく入力してください。'); return; }
+      saveParams({
+        jstStr,
+        ...utc,
+        lat, lon,
+        locationName: addrEl.value.trim() || `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
+      });
+      savedMsg.style.display = 'inline';
+      setTimeout(() => { savedMsg.style.display = 'none'; }, 3000);
+    });
+
+    // ── トレース JSON ダウンロード ────────────────────────────
+    const dlBtn    = document.getElementById('dl-btn');
+    const dlStatus = document.getElementById('dl-status');
+    const ageEl    = document.getElementById('p-age');
+
+    dlBtn.addEventListener('click', async () => {
+      const p = loadParams();
+      if (!p) {
+        dlStatus.className = 'err';
+        dlStatus.textContent = '⚠ 先に「保存してトレースに反映」を押してください。';
+        return;
+      }
+
+      const age = parseInt(ageEl.value, 10) || 30;
+
+      dlBtn.disabled = true;
+      dlStatus.className = '';
+      dlStatus.textContent = 'BSP 読み込み中…';
+
+      try {
+        dlStatus.textContent = 'Layer A〜F 計算中…';
+        const result = await calcAll(p, age);
+
+        // JSON ファイルとしてダウンロード
+        const pad = n => String(n).padStart(2, '0');
+        const fname =
+          `trace_${p.utcY}${pad(p.utcMo)}${pad(p.utcD)}` +
+          `_${pad(p.utcHr)}${pad(p.utcMn)}_${(p.locationName||'loc').replace(/[^\w\u3040-\u9fff]/g,'_')}.json`;
+
+        const blob = new Blob(
+          [JSON.stringify(result, null, 2)],
+          { type: 'application/json' },
+        );
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = fname;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        dlStatus.className = 'ok';
+        dlStatus.textContent = `✓ ${fname} をダウンロードしました。`;
+      } catch (e) {
+        dlStatus.className = 'err';
+        dlStatus.textContent = `エラー: ${e.message}`;
+        console.error(e);
+      } finally {
+        dlBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
